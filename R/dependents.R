@@ -68,13 +68,19 @@
     if (!is.null(.rowRoot(before, name)))
       next
     owners <- .assayOwners(before, name)
+    subset <- .subsets(before)[[name]]
+    parent <- .parentAssay(subset)
     linked <- names(renamed)[owners[names(renamed)] %in% ""]
-    hidden <- intersect(renamed[linked], names(owners)[owners != ""])
+    # a parent without a name isn't among the assays the subset sees
+    # (#134), but is linked like them (#137)
+    if (length(parent) == 1 && (is.na(parent) || !nzchar(parent))
+        && parent %in% names(renamed))
+      linked <- c(linked, parent)
+    hidden <- intersect(renamed[match(linked, names(renamed))],
+                        names(owners)[owners != ""])
     if (length(hidden) > 0)
       stop("Subset '", owners[[hidden[1]]], "' already stores an assay ",
            "called '", hidden[1], "'. Rename it first.")
-    subset <- .subsets(before)[[name]]
-    parent <- .parentAssay(subset)
     if (is.null(parent))
       next
     parts <- .splitQualified(parent)
