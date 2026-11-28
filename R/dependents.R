@@ -86,8 +86,11 @@
         || (!bare
             && !identical(.assayOwners(before, parts[1])[[assayName]], "")))
       next
-    parent <- if (bare) renamed[[assayName]] else
-      paste0(parts[1], "/", renamed[[assayName]])
+    # matched by position, as [[ never finds "" or NA; of several such
+    # names, the first is the assay a version that recorded the first
+    # assay's name as the default parent meant (#137)
+    newName <- renamed[[match(assayName, names(renamed))]]
+    parent <- if (bare) newName else paste0(parts[1], "/", newName)
     .subsets(after)[[name]] <- .copySubset(subset, parentAssay = parent)
   }
   after
@@ -456,6 +459,12 @@
     say("Subset '", child, "' now stores its own ",
         if (length(stored) == 1) "assay " else "assays ",
         .andList(sprintf("'%s'", stored)), ".")
+  for (altExp in names(altExps$unnamed)) {
+    n <- altExps$unnamed[[altExp]]
+    say("Subset '", child, "' now stores its own ",
+        if (n == 1) "unnamed assay" else paste(n, "unnamed assays"),
+        " of altExp '", altExp, "'.")
+  }
   if (identical(.spatialCoordsOwner(before, child), removed)) {
     coords <- .subsetSpatialCoords(before, child)
     rownames(coords) <- NULL
@@ -475,10 +484,11 @@
 }
 
 # x with subset child storing what it saw in before of the altExps that
-# removed stored, so it sees them as before: a list of that x and stored,
-# the names of the altExp assays it now stores, as "altExp/assay"
+# removed stored, so it sees them as before: a list of that x, stored,
+# the names of the altExp assays it now stores, as "altExp/assay", and
+# unnamed, the number of assays without names it now stores, by altExp
 .keepSeenAltExps <- function(before, x, child, removed) {
-  unchanged <- list(x = x, stored = character(0))
+  unchanged <- list(x = x, stored = character(0), unnamed = integer(0))
   if (!.holdsSce(before, child))
     return(unchanged)
   visible <- .altExpHolders(before, child)
@@ -492,19 +502,30 @@
   # stored without carrying anything along: the child sees what it saw,
   # and so do the subsets below it, while x, without the removed subset,
   # doesn't yet show them that
-  x <- .applyAltExps(x, child, .planAltExps(x, child, views))
-  list(x = x, stored = setdiff(.ownAltExpAssays(x, child), ownBefore))
+  x <- .applyAltExps(x, child, .planAltExps(x, child, views, kept = TRUE))
+  ownAfter <- .ownAltExpAssays(x, child)
+  unnamedBefore <- ownBefore$unnamed[names(ownAfter$unnamed)]
+  unnamedBefore[is.na(unnamedBefore)] <- 0L
+  unnamed <- ownAfter$unnamed - unnamedBefore
+  list(x = x, stored = setdiff(ownAfter$named, ownBefore$named),
+       unnamed = unnamed[unnamed > 0])
 }
 
-# The assays of the altExps that subset name stores itself, as
-# "altExp/assay"
+# The assays of the altExps that subset name stores itself: named, those
+# with a name, as "altExp/assay", and unnamed, the number of those
+# without one, by altExp
 .ownAltExpAssays <- function(x, name) {
   internal <- .internalAssay(.subsets(x)[[name]])
-  out <- character(0)
-  for (altExp in .storedAltExpNames(internal))
-    out <- c(out, paste0(altExp, "/",
-                         assayNames(.storedAltExp(internal, altExp))))
-  out
+  named <- character(0)
+  unnamed <- integer(0)
+  for (altExp in .storedAltExpNames(internal)) {
+    stored <- .storedAltExp(internal, altExp)
+    own <- names(.partOwners(altExp, stored))
+    if (length(own) > 0)
+      named <- c(named, paste0(altExp, "/", own))
+    unnamed[altExp] <- sum(.unnamedAt(stored))
+  }
+  list(named = named, unnamed = unnamed)
 }
 
 # The value of expr, with the messages and warnings it signals held back
