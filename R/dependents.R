@@ -71,11 +71,12 @@
     subset <- .subsets(before)[[name]]
     parent <- .parentAssay(subset)
     linked <- names(renamed)[owners[names(renamed)] %in% ""]
-    # a parent without a name isn't among the assays the subset sees
-    # (#134), but is linked like them (#137)
-    if (length(parent) == 1 && (is.na(parent) || !nzchar(parent))
-        && parent %in% names(renamed))
-      linked <- c(linked, parent)
+    # a primary assay without a name, of a subset made from it or from a
+    # subset made from it, isn't among the assays the subset sees (#134),
+    # but is linked like them (#137)
+    primary <- .primaryAssayName(before, name)
+    if (.isUnnamed(primary) && primary %in% names(renamed))
+      linked <- c(linked, primary)
     hidden <- intersect(renamed[match(linked, names(renamed))],
                         names(owners)[owners != ""])
     if (length(hidden) > 0)
@@ -526,10 +527,11 @@
   unnamed <- integer(0)
   for (altExp in .storedAltExpNames(internal)) {
     stored <- .storedAltExp(internal, altExp)
-    own <- names(.partOwners(altExp, stored))
+    without <- .unnamedAt(stored)
+    own <- assayNames(stored)[!without]
     if (length(own) > 0)
       named <- c(named, paste0(altExp, "/", own))
-    unnamed[altExp] <- sum(.unnamedAt(stored))
+    unnamed[altExp] <- sum(without)
   }
   list(named = named, unnamed = unnamed)
 }

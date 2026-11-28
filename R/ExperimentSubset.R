@@ -1551,6 +1551,9 @@ NULL
       parts[i] <- list(.altExpPart(old$altExp, new, changed))
       pieces <- c(pieces, name)
     }
+    # keep doesn't check unlink
+    if (kept)
+      next
     # what the subset stores itself is no longer linked
     if (stored) {
       seen <- .subsetAltExpView(x, subsetName, name, holders)$owners
@@ -1603,7 +1606,12 @@ NULL
   n <- assayNames(object)
   if (is.null(n))
     return(rep(TRUE, length(assays(object, withDimnames = FALSE))))
-  is.na(n) | !nzchar(n)
+  .isUnnamed(n)
+}
+
+# For each of names, TRUE if it is no name: "" or NA
+.isUnnamed <- function(names) {
+  is.na(names) | !nzchar(names)
 }
 
 # TRUE if old and new have their assays without names in the same places,
@@ -2232,7 +2240,7 @@ NULL
 # versions that recorded the first assay's name as the default parent
 # saved it; naming that assay carries the subset along (#137).
 .checkSeesAssay <- function(subsetName, assayName, seen) {
-  if (is.na(assayName) || !nzchar(assayName))
+  if (.isUnnamed(assayName))
     stop("Subset '", subsetName, "' was made from a main assay without a ",
          "name. Name it with assayNames<- first.")
   if (!assayName %in% seen)

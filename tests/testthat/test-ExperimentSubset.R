@@ -6703,6 +6703,16 @@ test_that("Naming an unnamed parent assay repairs its subsets (#137)", {
       "Subset 's' already stores an assay called 'counts'. Rename it first.",
       fixed = TRUE, info = unnamed
     )
+    # and so does one that a subset made from it stores
+    suppressMessages(
+      hiding <- setSubsetAssay(es, "s2", counts[1:3, ] * 100, "counts")
+    )
+    expect_error(
+      assayNames(hiding)[1] <- "counts",
+      paste0("Subset 's2' already stores an assay called 'counts'. ",
+             "Rename it first."),
+      fixed = TRUE, info = unnamed
+    )
   }
 })
 
