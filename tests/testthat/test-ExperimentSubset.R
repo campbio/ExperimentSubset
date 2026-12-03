@@ -6544,3 +6544,295 @@ test_that("Subsets don't see an unnamed main assay (#134)", {
                  info = unnamed)
   }
 })
+
+test_that("dependents = \"keep\" stores a piece next to unnamed ones (#135)", {
+  counts <- matrix(as.numeric(1:200), nrow = 10,
+                   dimnames = list(paste0("g", 1:10), paste0("c", 1:20)))
+  adtCounts <- matrix(as.numeric(1:80), nrow = 4,
+                      dimnames = list(paste0("p", 1:4), colnames(counts)))
+  for (unnamed in list("", NA_character_)) {
+    adt <- SingleCellExperiment(list(counts = adtCounts,
+                                     plus = adtCounts + 1))
+    es <- ExperimentSubset(SingleCellExperiment(list(counts = counts)))
+    altExp(es, "ADT") <- adt
+    es <- createSubset(es, "s", cols = 3:14)
+    # s stores a piece of ADT, and t, made from s, sees it
+    sAdt <- altExp(es, "ADT", subsetName = "s")
+    assay(sAdt, "clr") <- log1p(assay(sAdt, "counts"))
+    altExp(es, "ADT", subsetName = "s") <- sAdt
+    es <- createSubset(es, "t", cols = 1:5, parentAssay = "s")
+    # the main ADT with an unnamed assay, as saved before #124
+    assayNames(adt)[2] <- unnamed
+    es <- setSavedAltExp(es, "ADT", adt)
+    seen <- altExp(es, "ADT", subsetName = "t")
+
+    expect_equal(
+      capture_messages(kept <- removeSubset(es, "s", dependents = "keep")),
+      "Subset 't' now stores its own assay 'ADT/clr'.\n",
+      info = unnamed
+    )
+    expect_equal(altExp(kept, "ADT", subsetName = "t"), seen, info = unnamed)
+    # t stores only clr, and still sees the main ADT's assays linked
+    internal <- ExperimentSubset:::.internalAssay(
+      ExperimentSubset:::.subsets(kept)[["t"]]
+    )
+    expect_identical(assayNames(altExp(internal, "ADT")), "clr",
+                     info = unnamed)
+    expect_identical(altExp(kept, "ADT"), altExp(es, "ADT"), info = unnamed)
+  }
+})
+
+test_that("dependents = \"keep\" stores a whole altExp it can't split (#135)", {
+  counts <- matrix(as.numeric(1:200), nrow = 10,
+                   dimnames = list(paste0("g", 1:10), paste0("c", 1:20)))
+  adtCounts <- matrix(as.numeric(1:80), nrow = 4,
+                      dimnames = list(paste0("p", 1:4), colnames(counts)))
+  for (unnamed in list("", NA_character_)) {
+    # the main ADT and the whole ADT s stores have an unnamed assay with
+    # other values, as saved before #124
+    adt <- SingleCellExperiment(list(counts = adtCounts,
+                                     plus = adtCounts + 1))
+    assayNames(adt)[2] <- unnamed
+    es <- savedEs(SingleCellExperiment(list(counts = counts)))
+    es <- setSavedAltExp(es, "ADT", adt)
+    es <- createSubset(es, "s", cols = 3:14)
+    sAdt <- adt[, 3:14]
+    assays(sAdt)[[2]] <- assays(sAdt)[[2]] * 10
+    subsets <- ExperimentSubset:::.subsets(es)
+    internal <- ExperimentSubset:::.internalAssay(subsets[["s"]])
+    internal <- setSavedAltExp(internal, "ADT", sAdt)
+    internal <- ExperimentSubset:::.setPieces(internal, character(0))
+    ExperimentSubset:::.internalAssay(subsets[["s"]]) <- internal
+    es <- ExperimentSubset:::`.subsets<-`(es, subsets)
+    es <- createSubset(es, "t", cols = 1:5, parentAssay = "s")
+    seen <- altExp(es, "ADT", subsetName = "t")
+    expect_equal(assays(seen)[[2]], adtCounts[, 3:7] * 10 + 10,
+                 info = unnamed)
+
+    # t stores ADT whole, and sees what it saw
+    expect_equal(
+      capture_messages(kept <- removeSubset(es, "s", dependents = "keep")),
+      c("Subset 't' now stores its own assay 'ADT/counts'.\n",
+        "Subset 't' now stores its own unnamed assay of altExp 'ADT'.\n"),
+      info = unnamed
+    )
+    expect_equal(altExp(kept, "ADT", subsetName = "t"), seen, info = unnamed)
+    expect_identical(altExp(kept, "ADT"), altExp(es, "ADT"), info = unnamed)
+  }
+})
+
+test_that("dependents = \"keep\" counts kept unnamed altExp assays (#136)", {
+  counts <- matrix(as.numeric(1:200), nrow = 10,
+                   dimnames = list(paste0("g", 1:10), paste0("c", 1:20)))
+  for (unnamed in list("", NA_character_)) {
+    hto <- SingleCellExperiment(list(counts = counts[1:4, 3:14],
+                                     plus = counts[1:4, 3:14] + 1,
+                                     times = counts[1:4, 3:14] * 2))
+    assayNames(hto)[2:3] <- unnamed
+    es <- ExperimentSubset(SingleCellExperiment(list(counts = counts)))
+    es <- createSubset(es, "s", cols = 3:14)
+    # s stores HTO with unnamed assays, as saved before #124
+    subsets <- ExperimentSubset:::.subsets(es)
+    internal <- ExperimentSubset:::.internalAssay(subsets[["s"]])
+    internal <- setSavedAltExp(internal, "HTO", hto)
+    ExperimentSubset:::.internalAssay(subsets[["s"]]) <- internal
+    es <- ExperimentSubset:::`.subsets<-`(es, subsets)
+    es <- createSubset(es, "t", cols = 1:5, parentAssay = "s")
+    seen <- altExp(es, "HTO", subsetName = "t")
+
+    expect_equal(
+      capture_messages(kept <- removeSubset(es, "s", dependents = "keep")),
+      c("Subset 't' now stores its own assay 'HTO/counts'.\n",
+        "Subset 't' now stores its own 2 unnamed assays of altExp 'HTO'.\n"),
+      info = unnamed
+    )
+    expect_equal(altExp(kept, "HTO", subsetName = "t"), seen, info = unnamed)
+  }
+})
+
+test_that("Naming an unnamed parent assay repairs its subsets (#137)", {
+  counts <- matrix(as.numeric(1:200), nrow = 10,
+                   dimnames = list(paste0("g", 1:10), paste0("c", 1:20)))
+  for (unnamed in list("", NA_character_)) {
+    sce <- SingleCellExperiment(list(counts = counts, plus = counts + 1))
+    assayNames(sce)[1] <- unnamed
+    # a subset of the unnamed first assay, as a version that recorded its
+    # name as the default parent saved it
+    es <- savedEs(sce)
+    es <- createSubset(es, "s", rows = 1:6, parentAssay = "plus")
+    es <- createSubset(es, "s2", rows = 1:3, parentAssay = "s")
+    es <- setParent(es, "s", unnamed)
+    for (name in c("s", "s2")) {
+      expect_error(
+        assay(es, name),
+        paste0("Subset '", name, "' was made from a main assay without a ",
+               "name. Name it with assayNames<- first."),
+        fixed = TRUE, info = unnamed
+      )
+    }
+    expect_error(
+      createSubset(es, "s3", rows = 1:2, parentAssay = "s"),
+      paste0("Subset 's' was made from a main assay without a name. Name ",
+             "it with assayNames<- first."),
+      fixed = TRUE, info = unnamed
+    )
+
+    # naming it, alone or with the others, carries the subsets along
+    named <- es
+    assayNames(named)[1] <- "counts"
+    expect_equal(subsetParent(named, "s"), list("counts"), info = unnamed)
+    expect_equal(subsetParent(named, "s2"), list("s", "counts"),
+                 info = unnamed)
+    expect_equal(assay(named, "s"), counts[1:6, ], info = unnamed)
+    expect_equal(assay(named, "s2"), counts[1:3, ], info = unnamed)
+    expect_identical(subsetAssayNames(named, "s"), c("counts", "plus"),
+                     info = unnamed)
+    expect_identical(assayNames(getSubsetExperiment(named, "s")),
+                     c("counts", "plus"), info = unnamed)
+    allNamed <- es
+    assayNames(allNamed) <- c("counts", "plus")
+    expect_identical(allNamed, named, info = unnamed)
+
+    # as for a named parent, a name that the subset stores an assay of
+    # stops, rather than have it read that one
+    suppressMessages(
+      hiding <- setSubsetAssay(es, "s", counts[1:6, ] * 100, "counts")
+    )
+    expect_error(
+      assayNames(hiding)[1] <- "counts",
+      "Subset 's' already stores an assay called 'counts'. Rename it first.",
+      fixed = TRUE, info = unnamed
+    )
+    # and so does one that a subset made from it stores
+    suppressMessages(
+      hiding <- setSubsetAssay(es, "s2", counts[1:3, ] * 100, "counts")
+    )
+    expect_error(
+      assayNames(hiding)[1] <- "counts",
+      paste0("Subset 's2' already stores an assay called 'counts'. ",
+             "Rename it first."),
+      fixed = TRUE, info = unnamed
+    )
+  }
+})
+
+test_that("A subset replaces an altExp next to unnamed assays (#135)", {
+  counts <- matrix(as.numeric(1:200), nrow = 10,
+                   dimnames = list(paste0("g", 1:10), paste0("c", 1:20)))
+  adtCounts <- matrix(as.numeric(1:80), nrow = 4,
+                      dimnames = list(paste0("p", 1:4), colnames(counts)))
+  for (unnamed in list("", NA_character_)) {
+    adt <- SingleCellExperiment(list(counts = adtCounts,
+                                     plus = adtCounts + 1))
+    assayNames(adt)[2] <- unnamed
+    # the main ADT with an unnamed assay, as saved before #124
+    es <- savedEs(SingleCellExperiment(list(counts = counts)))
+    es <- setSavedAltExp(es, "ADT", adt)
+    es <- createSubset(es, "s", cols = 3:14)
+    # an ADT of other rows replaces the linked one: only its named assay
+    # needs unlink
+    other <- SingleCellExperiment(
+      list(counts = matrix(1, 2, 12,
+                           dimnames = list(c("a", "b"),
+                                           colnames(counts)[3:14])))
+    )
+    expect_error(
+      altExp(es, "ADT", subsetName = "s") <- other,
+      paste0("'ADT/counts' in subset 's' is linked to the main altExp ",
+             "'ADT'. Set unlink = TRUE"),
+      fixed = TRUE, info = unnamed
+    )
+    expect_equal(
+      capture_messages(
+        altExp(es, "ADT", subsetName = "s", unlink = TRUE) <- other
+      ),
+      paste0("Subset 's' now stores its own 'ADT/counts', unlinked from ",
+             "the main altExp 'ADT'.\n"),
+      info = unnamed
+    )
+    expect_equal(altExp(es, "ADT", subsetName = "s"), other, info = unnamed)
+    expect_identical(assayNames(altExp(es, "ADT")), assayNames(adt),
+                     info = unnamed)
+
+    # altExps<- and setSubsetExperiment() do the same
+    es <- createSubset(es, "s2", cols = 3:14)
+    suppressMessages(
+      altExps(es, subsetName = "s2", unlink = TRUE) <- list(ADT = other)
+    )
+    expect_equal(altExp(es, "ADT", subsetName = "s2"), other, info = unnamed)
+    es <- createSubset(es, "s3", cols = 3:14)
+    out <- getSubsetExperiment(es, "s3")
+    altExp(out, "ADT") <- other
+    suppressMessages(
+      es <- setSubsetExperiment(es, "s3", out, unlink = TRUE)
+    )
+    expect_equal(altExp(es, "ADT", subsetName = "s3"), other, info = unnamed)
+  }
+})
+
+test_that("dependents = \"keep\" with unnamed altExp assays, chained (#135)", {
+  counts <- matrix(as.numeric(1:200), nrow = 10,
+                   dimnames = list(paste0("g", 1:10), paste0("c", 1:20)))
+  adtCounts <- matrix(as.numeric(1:80), nrow = 4,
+                      dimnames = list(paste0("p", 1:4), colnames(counts)))
+  adt <- SingleCellExperiment(list(counts = adtCounts, plus = adtCounts + 1))
+  es <- ExperimentSubset(SingleCellExperiment(list(counts = counts)))
+  altExp(es, "ADT") <- adt
+  es <- createSubset(es, "s", cols = 3:14)
+  sAdt <- altExp(es, "ADT", subsetName = "s")
+  assay(sAdt, "clr") <- log1p(assay(sAdt, "counts"))
+  altExp(es, "ADT", subsetName = "s") <- sAdt
+  # t stores a piece of its own, and u is made from t
+  es <- createSubset(es, "t", cols = 1:8, parentAssay = "s")
+  tAdt <- altExp(es, "ADT", subsetName = "t")
+  assay(tAdt, "norm") <- assay(tAdt, "counts") / 2
+  altExp(es, "ADT", subsetName = "t") <- tAdt
+  es <- createSubset(es, "u", cols = 1:4, parentAssay = "t")
+  assayNames(adt)[2] <- ""
+  es <- setSavedAltExp(es, "ADT", adt)
+  seenT <- altExp(es, "ADT", subsetName = "t")
+  seenU <- altExp(es, "ADT", subsetName = "u")
+  expect_equal(
+    capture_messages(kept <- removeSubset(es, "s", dependents = "keep")),
+    "Subset 't' now stores its own assay 'ADT/clr'.\n"
+  )
+  expect_equal(altExp(kept, "ADT", subsetName = "t"), seenT)
+  expect_equal(altExp(kept, "ADT", subsetName = "u"), seenU)
+  internal <- ExperimentSubset:::.internalAssay(
+    ExperimentSubset:::.subsets(kept)[["t"]]
+  )
+  expect_identical(sort(assayNames(altExp(internal, "ADT"))),
+                   c("clr", "norm"))
+})
+
+test_that("dependents = \"keep\" stores whole for \"\" against NA (#135)", {
+  counts <- matrix(as.numeric(1:200), nrow = 10,
+                   dimnames = list(paste0("g", 1:10), paste0("c", 1:20)))
+  adtCounts <- matrix(as.numeric(1:80), nrow = 4,
+                      dimnames = list(paste0("p", 1:4), colnames(counts)))
+  # the main ADT's unnamed assay is "", that of the whole ADT s stores NA,
+  # with the same values
+  adt <- SingleCellExperiment(list(counts = adtCounts, plus = adtCounts + 1))
+  assayNames(adt)[2] <- ""
+  es <- savedEs(SingleCellExperiment(list(counts = counts)))
+  es <- setSavedAltExp(es, "ADT", adt)
+  es <- createSubset(es, "s", cols = 3:14)
+  sAdt <- adt[, 3:14]
+  assayNames(sAdt)[2] <- NA
+  subsets <- ExperimentSubset:::.subsets(es)
+  internal <- ExperimentSubset:::.internalAssay(subsets[["s"]])
+  internal <- setSavedAltExp(internal, "ADT", sAdt)
+  internal <- ExperimentSubset:::.setPieces(internal, character(0))
+  ExperimentSubset:::.internalAssay(subsets[["s"]]) <- internal
+  es <- ExperimentSubset:::`.subsets<-`(es, subsets)
+  es <- createSubset(es, "t", cols = 1:5, parentAssay = "s")
+  seen <- altExp(es, "ADT", subsetName = "t")
+  expect_equal(
+    capture_messages(kept <- removeSubset(es, "s", dependents = "keep")),
+    c("Subset 't' now stores its own assay 'ADT/counts'.\n",
+      "Subset 't' now stores its own unnamed assay of altExp 'ADT'.\n")
+  )
+  expect_equal(altExp(kept, "ADT", subsetName = "t"), seen)
+  expect_identical(assayNames(altExp(kept, "ADT", subsetName = "t"))[2],
+                   NA_character_)
+})

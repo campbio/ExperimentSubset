@@ -1296,10 +1296,13 @@ NULL
                 .renamed(own, altExpNames(internal)))
 }
 
-# New names, named by old name, of the altExps whose name changed
+# New names, named by old name, of the altExps or main assays whose name
+# changed; an NA name changes when it becomes a name (#137)
 .renamed <- function(oldNames, newNames) {
+  changed <- (oldNames != newNames) %in% TRUE |
+    is.na(oldNames) != is.na(newNames)
   names(newNames) <- oldNames
-  newNames[oldNames != newNames]
+  newNames[changed]
 }
 
 #' @importMethodsFrom SingleCellExperiment altExp<-
@@ -1411,7 +1414,8 @@ NULL
 # subset's columns. A piece (see .isPiece()) adds its assays, each hiding
 # one of the same name, and replaces rowData, colData, metadata and
 # reducedDims that it has; a whole altExp replaces the altExp. Returns the
-# altExp and, named by assay, where each is stored.
+# altExp and, named by assay, where each assay with a name is stored
+# (.partOwners()).
 .subsetAltExpView <- function(x, subsetName, name, holders) {
   internal <- .internalAssay(.subsets(x)[[subsetName]])
   view <- NULL
@@ -1425,8 +1429,7 @@ NULL
       if (holder != subsetName)
         part <- part[, .indicesIn(x, subsetName, .colIndices, holder)]
     }
-    partOwners <- rep(holder, length(assayNames(part)))
-    names(partOwners) <- assayNames(part)
+    partOwners <- .partOwners(holder, part)
     if (!.mergesInto(view, part, .holderRole(x, holder, name))) {
       view <- part
       owners <- partOwners
@@ -1513,7 +1516,10 @@ NULL
 # Also, named "altExp/assay", where each changed linked assay is linked
 # from, for the unlink check; an assay the subset already stores itself
 # is no longer linked.
-.planAltExps <- function(x, subsetName, value) {
+# kept is for a subset that dependents = "keep" leaves seeing what it saw
+# (.changedAssays()): an altExp that can't be split into a piece because
+# of assays without names is stored whole.
+.planAltExps <- function(x, subsetName, value, kept = FALSE) {
   linked <- .altExpHolders(x, subsetName, own = FALSE)
   current <- .altExpHolders(x, subsetName)
   internal <- .internalAssay(.subsets(x)[[subsetName]])
@@ -1534,14 +1540,20 @@ NULL
     holders <- current$holders[[match(name, current$names)]]
     stored <- holders[length(holders)] == subsetName
     # a whole altExp the subset stores stays whole
+    own <- NULL
     if (!(stored && isFALSE(.isPiece(internal, name)))
-        && .sameAltExpShape(old$altExp, new)) {
-      changed <- .changedAssays(old$altExp, new, name)
+        && .sameAltExpShape(old$altExp, new))
+      own <- .changedAssays(old$altExp, new, name, kept)
+    if (is.null(own)) {
+      parts[[i]] <- new
+    } else {
+      changed <- own
       parts[i] <- list(.altExpPart(old$altExp, new, changed))
       pieces <- c(pieces, name)
-    } else {
-      parts[[i]] <- new
     }
+    # keep doesn't check unlink
+    if (kept)
+      next
     # what the subset stores itself is no longer linked
     if (stored) {
       seen <- .subsetAltExpView(x, subsetName, name, holders)$owners
@@ -1561,14 +1573,21 @@ NULL
 # Names of the assays of new that old doesn't have or holds other values
 # for. Assays are matched by name, so if either has assays without names,
 # stops unless new's assays are old's, unchanged (#121); name is the
-# altExp's, for the message
-.changedAssays <- function(old, new, name) {
+# altExp's, for the message. With kept, for a subset that dependents =
+# "keep" leaves seeing what it saw, the assays with names are compared as
+# usual if those without are unchanged, in the same places, and NULL is
+# returned if not, for the altExp to be stored whole (#135).
+.changedAssays <- function(old, new, name, kept = FALSE) {
   if (.hasUnnamedAssays(old) || .hasUnnamedAssays(new)) {
-    .checkSameAssays(old, new, name)
-    return(character(0))
+    if (!kept) {
+      .checkSameAssays(old, new, name)
+      return(character(0))
+    }
+    if (!.sameUnnamedAssays(old, new))
+      return(NULL)
   }
   changed <- character(0)
-  for (assayName in assayNames(new)) {
+  for (assayName in assayNames(new)[!.unnamedAt(new)]) {
     if (!assayName %in% assayNames(old)
         || !.sameAssay(assay(new, assayName, withDimnames = FALSE),
                        assay(old, assayName, withDimnames = FALSE)))
@@ -1579,9 +1598,29 @@ NULL
 
 # TRUE if object has assays and any of them has no name: NULL, "" or NA
 .hasUnnamedAssays <- function(object) {
+  any(.unnamedAt(object))
+}
+
+# For each assay of object, TRUE if it has no name: NULL, "" or NA
+.unnamedAt <- function(object) {
   n <- assayNames(object)
-  length(assays(object, withDimnames = FALSE)) > 0 &&
-    (is.null(n) || anyNA(n) || !all(nzchar(n)))
+  if (is.null(n))
+    return(rep(TRUE, length(assays(object, withDimnames = FALSE))))
+  .isUnnamed(n)
+}
+
+# For each of names, TRUE if it is no name: "" or NA
+.isUnnamed <- function(names) {
+  is.na(names) | !nzchar(names)
+}
+
+# TRUE if old and new have their assays without names in the same places,
+# with the same names ("" or NA) and values
+.sameUnnamedAssays <- function(old, new) {
+  at <- which(.unnamedAt(old))
+  identical(at, which(.unnamedAt(new))) &&
+    .sameAssayList(assays(new, withDimnames = FALSE)[at],
+                   assays(old, withDimnames = FALSE)[at])
 }
 
 # Stops if an altExp in value, a named list of altExps, has assays without
@@ -2163,10 +2202,7 @@ NULL
   for (holder in holders) {
     object <- if (holder == "") x else .internalAssay(.subsets(x)[[holder]])
     part <- if (is.null(root)) object else .storedAltExp(object, root$altExp)
-    partOwners <- rep(holder, length(assayNames(part)))
-    names(partOwners) <- assayNames(part)
-    partOwners <- partOwners[!is.na(names(partOwners))
-                             & nzchar(names(partOwners))]
+    partOwners <- .partOwners(holder, part)
     role <- if (is.null(root)) NA else .holderRole(x, holder, root$altExp)
     if (!.mergesInto(shape, part, role)) {
       shape <- part
@@ -2175,6 +2211,17 @@ NULL
       owners[names(partOwners)] <- partOwners
     }
   }
+  owners
+}
+
+# holder, named by each assay of part that has a name: where those assays
+# are stored. An assay without a name, only in an object saved before
+# every assay needed one (#124), is left out: subsets find assays by name
+# (#134).
+.partOwners <- function(holder, part) {
+  named <- assayNames(part)[!.unnamedAt(part)]
+  owners <- rep(holder, length(named))
+  names(owners) <- named
   owners
 }
 
@@ -2188,8 +2235,14 @@ NULL
 }
 
 # Stops unless subset subsetName sees assayName: seen is the names of the
-# assays it sees, its own and linked
+# assays it sees, its own and linked. An assayName without a name is the
+# primary assay of a subset made from a main assay without a name, as
+# versions that recorded the first assay's name as the default parent
+# saved it; naming that assay carries the subset along (#137).
 .checkSeesAssay <- function(subsetName, assayName, seen) {
+  if (.isUnnamed(assayName))
+    stop("Subset '", subsetName, "' was made from a main assay without a ",
+         "name. Name it with assayNames<- first.")
   if (!assayName %in% seen)
     stop("'", assayName, "' is not an assay of subset '", subsetName, "'.")
 }
