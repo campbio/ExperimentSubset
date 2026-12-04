@@ -1,3 +1,6 @@
+# ExperimentSubset 1.25.1 (2026-12-04)
+* Development version for Bioconductor 3.25. The 1.24.0 release (Bioconductor 3.24) was made from 1.23.50, so the changes listed under 1.23.51 to 1.23.62 below aren't in it. No change in results
+
 # ExperimentSubset 1.23.62 (2026-11-27)
 * `removeSubset(dependents = "keep")` now works when the subset made from the removed one sees an altExp with an assay without a name, as in objects saved before 1.23.60. Before, it stopped with "altExp 'ADT' has assays without names, so changes to its assays can't be stored. Name them with assayNames<- first." when the removed subset stored assays of that altExp. The kept subset now stores what it saw of the removed subset's part, such as its own `"clr"`, and keeps seeing the altExp's other assays linked, as when every assay has a name; if the assays without names differ from those it sees linked, it stores the whole altExp. `altExp<-` on a subset still stops on changes to such an altExp's assays (#121). No change in results where it worked before (#135)
 * `removeSubset(dependents = "keep")` now says "Subset 't' now stores its own unnamed assay of altExp 'HTO'." for the assays without names of an altExp the kept subset now stores, instead of naming them `'HTO/'` or `'HTO/NA'`. No change in results (#136)
