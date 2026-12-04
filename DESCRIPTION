@@ -1,26 +1,29 @@
 Package: ExperimentSubset
 Type: Package
-Title: Manages subsets of data with Bioconductor Experiment objects
-Version: 1.1.0
-Date: 2021-05-09
-Authors@R: c(person(given="Irzam", family="Sarfraz", email="irzam9095@gmail.com", role=c("aut","cre"),
+Title: Manages Subsets of Data with Bioconductor Experiment Objects
+Version: 1.24.0
+Authors@R: c(person(given="Irzam", family="Sarfraz", email="irzam9095@gmail.com", role=c("aut"),
               comment = c(ORCID = "0000-0001-8121-792X")),
             person(given="Muhammad", family="Asif", email="asif@ntu.edu.pk", role=c("aut","ths"),
               comment = c(ORCID = "0000-0003-1839-2527")),
-            person(given=c("Joshua","D."), family="Campbell", email="camp@bu.edu", role=c("aut"),
+            person(given=c("Joshua","D."), family="Campbell", email="camp@bu.edu", role=c("aut","cre"),
                    comment = c(ORCID = "0000-0003-0780-8662")))
-Description: Experiment objects such as the SummarizedExperiment or SingleCellExperiment are data containers for one or more matrix-like assays along with the associated row and column data. Often only a subset of the original data is needed for down-stream analysis. For example, filtering out poor quality samples will require excluding some columns before analysis. The ExperimentSubset object is a container to efficiently manage different subsets of the same data without having to make separate objects for each new subset.
+Description: Experiment objects such as the SummarizedExperiment, RangedSummarizedExperiment, SingleCellExperiment, TreeSummarizedExperiment or SpatialExperiment are data containers for one or more matrix-like assays along with the associated row and column data. Often only a subset of the original data is needed for down-stream analysis. For example, filtering out poor quality samples will require excluding some columns before analysis. The ExperimentSubset object is a container to efficiently manage different subsets of the same data without having to make separate objects for each new subset.
 License: MIT + file LICENSE
+URL: https://campbio.github.io/ExperimentSubset/,
+    https://github.com/campbio/ExperimentSubset
+BugReports: https://github.com/campbio/ExperimentSubset/issues
+Config/Needs/website: pkgdown, DropletTestFiles, DropletUtils, scuttle,
+    singleCellTK, scDblFinder, decontX, scrapper, SingleR, celldex,
+    scater, ggplot2
 Encoding: UTF-8
-LazyData: true
-RoxygenNote: 7.1.1
 Depends:
-  R (>= 4.0.0),
+  R (>= 4.6.0),
   SummarizedExperiment,
   SingleCellExperiment,
   SpatialExperiment,
   TreeSummarizedExperiment
-biocViews: Infrastructure, Software, DataImport, DataRepresentation
+biocViews: Infrastructure, Software, DataImport, DataRepresentation, SingleCell
 Imports:
   methods,
   Matrix,
@@ -29,10 +32,9 @@ Suggests:
     BiocStyle,
     knitr,
     rmarkdown,
-    testthat,
+    testthat (>= 3.0.0),
     covr,
-    stats,
-    scran,
+    scrapper,
     scater,
     scds,
     TENxPBMCData,
@@ -47,3 +49,5 @@ Collate:
     'SubsetSummarizedExperiment.R'
     'SubsetSpatialExperiment.R'
     'SubsetTreeSummarizedExperiment.R'
+Config/roxygen2/version: 8.1.0
+Config/testthat/edition: 3

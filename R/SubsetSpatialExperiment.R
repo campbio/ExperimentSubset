@@ -1,5 +1,5 @@
 
-#' @rdname metadata
+#' @rdname ExperimentSubset-metadata
 setMethod(
   f = "metadata",
   signature = signature(x = "SubsetSpatialExperiment"),
@@ -8,12 +8,12 @@ setMethod(
   }
 )
 
-#' @rdname assay
+#' @rdname ExperimentSubset-assay
 setMethod(
   f = "assay",
   signature = signature(x = "SubsetSpatialExperiment", i = "character"),
-  definition = function(x, i, ...) {
-    .assay(x, i, ...)
+  definition = function(x, i, withDimnames = TRUE, ...) {
+    .assay(x, i, withDimnames = withDimnames, ...)
   }
 )
 
@@ -27,8 +27,7 @@ setMethod(
                         subsetName,
                         rows,
                         cols,
-                        parentAssay)
-  {
+                        parentAssay) {
     return(.createSubset(x,
                          subsetName,
                          rows,
@@ -41,18 +40,19 @@ setMethod(
 setMethod(
   f = "subsetAssayNames",
   signature = "SubsetSpatialExperiment",
-  definition = function(x)
-  {
-    .subsetAssayNames(x)
+  definition = function(x, subsetName = NULL) {
+    .subsetAssayNames(x, subsetName)
   }
 )
 
-#' @rdname show
+#' @rdname SubsetSpatialExperiment-class
+#' @param object The object to print, with its subsets and their assays.
+#' @return \code{show()} prints the object and returns \code{NULL}
+#'   invisibly.
 setMethod(
   f = "show",
   signature = "SubsetSpatialExperiment",
-  definition = function(object)
-  {
+  definition = function(object) {
     .show(object)
   }
 )
@@ -61,8 +61,7 @@ setMethod(
 setMethod(
   f = "subsetNames",
   signature = "SubsetSpatialExperiment",
-  definition = function(x)
-  {
+  definition = function(x) {
     return(names(.subsets(x)))
   }
 )
@@ -70,30 +69,29 @@ setMethod(
 #' @rdname setSubsetAssay
 setMethod(
   f = "setSubsetAssay",
-  signature = c(
-    x ="SubsetSpatialExperiment",
-    subsetName = "character",
-    subsetAssayName = "character"),
+  signature = signature(x = "SubsetSpatialExperiment"),
   definition = function(x,
                         subsetName,
                         inputMatrix,
-                        subsetAssayName)
-  {
+                        subsetAssayName,
+                        unlink = FALSE) {
     .setSubsetAssay(x,
                     subsetName,
                     inputMatrix,
-                    subsetAssayName)
+                    subsetAssayName,
+                    unlink = unlink)
   }
 )
 
-#' @rdname assay<-
+#' @rdname ExperimentSubset-assay
 setReplaceMethod("assay",
                  c("SubsetSpatialExperiment", "character"),
                  function(x,
                           i,
+                          withDimnames = TRUE,
                           ...,
                           value) {
-                   .assay(x, i, ...) <- value
+                   .assay(x, i, withDimnames = withDimnames, ...) <- value
                    return(x)
                  })
 
@@ -101,8 +99,7 @@ setReplaceMethod("assay",
 setMethod(
   f = "subsetParent",
   signature = "SubsetSpatialExperiment",
-  definition = function(x, subsetName)
-  {
+  definition = function(x, subsetName) {
     .subsetParent(x, subsetName)
   }
 )
@@ -111,8 +108,7 @@ setMethod(
 setMethod(
   f = "subsetSummary",
   signature = "SubsetSpatialExperiment",
-  definition = function(x)
-  {
+  definition = function(x) {
     .subsetSummary(x)
   }
 )
@@ -120,9 +116,9 @@ setMethod(
 #' @rdname subsetDim
 setMethod(
   f = "subsetDim",
-  signature = c("SubsetSpatialExperiment", "character"),
-  definition = function(x, subsetName)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName) {
+    .isSubset(x, subsetName)
     dim(.internalAssay(.subsets(x)[[subsetName]]))
   }
 )
@@ -131,13 +127,12 @@ setMethod(
 setMethod(
   f = "subsetCount",
   signature = "SubsetSpatialExperiment",
-  definition = function(x)
-  {
+  definition = function(x) {
     return(length(subsetNames(x)))
   }
 )
 
-#' @rdname altExp
+#' @rdname ExperimentSubset-altExp
 setMethod(
   f = "altExp",
   signature = signature(x = "SubsetSpatialExperiment", e = "character"),
@@ -146,16 +141,16 @@ setMethod(
   }
 )
 
-#' @rdname altExp
+#' @rdname ExperimentSubset-altExp
 setMethod(
   f = "altExp",
   signature = signature(x = "SubsetSpatialExperiment", e = "missing"),
   definition = function(x, e,  ...) {
-    .altExp(x, ...)
+    .altExp(x, e, ...)
   }
 )
 
-#' @rdname altExp
+#' @rdname ExperimentSubset-altExp
 setMethod(
   f = "altExp",
   signature = signature(x = "SubsetSpatialExperiment", e = "numeric"),
@@ -164,7 +159,7 @@ setMethod(
   }
 )
 
-#' @rdname altExps
+#' @rdname ExperimentSubset-altExp
 setMethod(
   f = "altExps",
   signature = signature(x = "SubsetSpatialExperiment"),
@@ -173,7 +168,7 @@ setMethod(
   }
 )
 
-#' @rdname altExpNames
+#' @rdname ExperimentSubset-altExp
 setMethod(
   f = "altExpNames",
   signature = signature(x = "SubsetSpatialExperiment"),
@@ -182,7 +177,7 @@ setMethod(
   }
 )
 
-#' @rdname altExpNames<-
+#' @rdname ExperimentSubset-altExp
 setReplaceMethod(
   f = "altExpNames",
   signature = signature(x = "SubsetSpatialExperiment", value = "character"),
@@ -192,47 +187,65 @@ setReplaceMethod(
   }
 )
 
-#' @rdname altExp<-
+#' @rdname ExperimentSubset-altExp
+setReplaceMethod(
+  f = "altExpNames",
+  signature = signature(x = "SubsetSpatialExperiment", value = "ANY"),
+  definition = function(x, ..., value) {
+    # every value that reaches this method is an error from .altExpNames<-
+    `.altExpNames<-`(x, ..., value = value)
+  }
+)
+
+#' @rdname ExperimentSubset-altExp
 setReplaceMethod(
   f = "altExp",
   signature = signature(x = "SubsetSpatialExperiment", e = "character"),
-  definition = function(x, e,  ..., value) {
-    .altExp(x, e, ...) <- value
+  definition = function(x, e, withDimnames = TRUE, withColData = FALSE, ...,
+                        value) {
+    .altExp(x, e, withDimnames = withDimnames, withColData = withColData,
+            ...) <- value
     return(x)
   }
 )
 
-#' @rdname altExp<-
+#' @rdname ExperimentSubset-altExp
 setReplaceMethod(
   f = "altExp",
   signature = signature(x = "SubsetSpatialExperiment", e = "missing"),
-  definition = function(x, e,  ..., value) {
-    .altExp(x, ...) <- value
+  definition = function(x, e, withDimnames = TRUE, withColData = FALSE, ...,
+                        value) {
+    .altExp(x, e, withDimnames = withDimnames, withColData = withColData,
+            ...) <- value
     return(x)
   }
 )
 
-#' @rdname altExp<-
+#' @rdname ExperimentSubset-altExp
 setReplaceMethod(
   f = "altExp",
   signature = signature(x = "SubsetSpatialExperiment", e = "numeric"),
-  definition = function(x, e,  ..., value) {
-    .altExp(x, ...) <- value
+  definition = function(x, e, withDimnames = TRUE, withColData = FALSE, ...,
+                        value) {
+    .altExp(x, e, withDimnames = withDimnames, withColData = withColData,
+            ...) <- value
     return(x)
   }
 )
 
-#' @rdname altExps<-
+#' @rdname ExperimentSubset-altExp
 setReplaceMethod(
   f = "altExps",
   signature = signature(x = "SubsetSpatialExperiment"),
-  definition = function(x, ..., value) {
-    .altExps(x, ...) <- value
+  definition = function(x, withDimnames = TRUE, withColData = FALSE, ...,
+                        value) {
+    .altExps(x, withDimnames = withDimnames, withColData = withColData,
+             ...) <- value
     return(x)
   }
 )
 
-#' @rdname metadata<-
+#' @rdname ExperimentSubset-metadata
 setReplaceMethod(
   f = "metadata",
   signature = signature(x = "SubsetSpatialExperiment"),
@@ -246,8 +259,7 @@ setReplaceMethod(
 setMethod(
   f = "subsetAssayCount",
   signature = "SubsetSpatialExperiment",
-  definition = function(x)
-  {
+  definition = function(x) {
     return(length(subsetAssayNames(x)))
   }
 )
@@ -255,9 +267,8 @@ setMethod(
 #' @rdname subsetRowData
 setMethod(
   f = "subsetRowData",
-  signature = c(x = "SubsetSpatialExperiment", subsetName = "character"),
-  definition = function(x, subsetName, parentRowData)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName, parentRowData) {
     .subsetRowData(x, subsetName, parentRowData)
   }
 )
@@ -265,9 +276,8 @@ setMethod(
 #' @rdname subsetColData
 setMethod(
   f = "subsetColData",
-  signature = c(x = "SubsetSpatialExperiment", subsetName = "character"),
-  definition = function(x, subsetName, parentColData)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName, parentColData) {
     .subsetColData(x, subsetName, parentColData)
   }
 )
@@ -275,11 +285,8 @@ setMethod(
 #' @rdname subsetColData
 setReplaceMethod(
   f = "subsetColData",
-  signature = c(x = "SubsetSpatialExperiment", 
-                subsetName = "character",
-                value = "DataFrame"),
-  definition = function(x, subsetName, value)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName, value) {
     .subsetColData(x, subsetName) <- value
     return(x)
   }
@@ -288,17 +295,14 @@ setReplaceMethod(
 #' @rdname subsetRowData
 setReplaceMethod(
   f = "subsetRowData",
-  signature = c(x = "SubsetSpatialExperiment", 
-                subsetName = "character", 
-                value = "DataFrame"),
-  definition = function(x, subsetName, value)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName, value) {
     .subsetRowData(x, subsetName) <- value
     return(x)
   }
 )
 
-#' @rdname reducedDim
+#' @rdname ExperimentSubset-reducedDim
 setMethod(
   f = "reducedDim",
   signature = signature(x = "SubsetSpatialExperiment", type = "character"),
@@ -307,7 +311,7 @@ setMethod(
   }
 )
 
-#' @rdname reducedDim
+#' @rdname ExperimentSubset-reducedDim
 setMethod(
   f = "reducedDim",
   signature = signature(x = "SubsetSpatialExperiment", type = "missing"),
@@ -316,7 +320,7 @@ setMethod(
   }
 )
 
-#' @rdname reducedDim
+#' @rdname ExperimentSubset-reducedDim
 setMethod(
   f = "reducedDim",
   signature = signature(x = "SubsetSpatialExperiment", type = "numeric"),
@@ -325,37 +329,37 @@ setMethod(
   }
 )
 
-#' @rdname reducedDim<-
+#' @rdname ExperimentSubset-reducedDim
 setReplaceMethod(
   f = "reducedDim",
   signature = signature(x = "SubsetSpatialExperiment", type = "character"),
-  definition = function(x, type, ..., value) {
-    .reducedDim(x, type, ...) <- value
+  definition = function(x, type, withDimnames = TRUE, ..., value) {
+    .reducedDim(x, type, withDimnames = withDimnames, ...) <- value
     return(x)
   }
 )
 
-#' @rdname reducedDim<-
+#' @rdname ExperimentSubset-reducedDim
 setReplaceMethod(
   f = "reducedDim",
   signature = signature(x = "SubsetSpatialExperiment", type = "missing"),
-  definition = function(x, type, ..., value) {
-    .reducedDim(x, type, ...) <- value
+  definition = function(x, type, withDimnames = TRUE, ..., value) {
+    .reducedDim(x, type, withDimnames = withDimnames, ...) <- value
     return(x)
   }
 )
 
-#' @rdname reducedDim<-
+#' @rdname ExperimentSubset-reducedDim
 setReplaceMethod(
   f = "reducedDim",
   signature = signature(x = "SubsetSpatialExperiment", type = "numeric"),
-  definition = function(x, type, ..., value) {
-    .reducedDim(x, type, ...) <- value
+  definition = function(x, type, withDimnames = TRUE, ..., value) {
+    .reducedDim(x, type, withDimnames = withDimnames, ...) <- value
     return(x)
   }
 )
 
-#' @rdname reducedDims
+#' @rdname ExperimentSubset-reducedDim
 setMethod(
   f = "reducedDims",
   signature = signature(x = "SubsetSpatialExperiment"),
@@ -364,16 +368,26 @@ setMethod(
   }
 )
 
-#' @rdname rowData
-setMethod(
-  f = "rowData",
+#' @rdname ExperimentSubset-reducedDim
+setReplaceMethod(
+  f = "reducedDims",
   signature = signature(x = "SubsetSpatialExperiment"),
-  definition = function(x, ...) {
-    .rowData(x, ...)
+  definition = function(x, withDimnames = TRUE, ..., value) {
+    .reducedDims(x, withDimnames = withDimnames, ...) <- value
+    x
   }
 )
 
-#' @rdname colData
+#' @rdname ExperimentSubset-rowData-colData
+setMethod(
+  f = "rowData",
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, use.names = TRUE, ...) {
+    .rowData(x, use.names = use.names, ...)
+  }
+)
+
+#' @rdname ExperimentSubset-rowData-colData
 setMethod(
   f = "colData",
   signature = signature(x = "SubsetSpatialExperiment"),
@@ -382,17 +396,21 @@ setMethod(
   }
 )
 
-#' @rdname rowData<-
+#' @rdname ExperimentSubset-rowData-colData
 setReplaceMethod(
   f = "rowData",
-  signature = signature(x = "SubsetSpatialExperiment", value = "DataFrame"),
+  signature = signature(x = "SubsetSpatialExperiment"),
   definition = function(x, ..., value) {
     .rowData(x, ...) <- value
     return(x)
   }
 )
 
-#' @rdname colData<-
+# DataFrame, NULL and data.frame keep their own methods: with only the
+# "ANY" one, S4 would pick SpatialExperiment's methods for DataFrame and
+# NULL, which ignore subsetName, and would do the same for any method
+# for data.frame that a package adds to a parent class (#99)
+#' @rdname ExperimentSubset-rowData-colData
 setReplaceMethod(
   f = "colData",
   signature = signature(x = "SubsetSpatialExperiment", value = "DataFrame"),
@@ -402,12 +420,41 @@ setReplaceMethod(
   }
 )
 
+#' @rdname ExperimentSubset-rowData-colData
+setReplaceMethod(
+  f = "colData",
+  signature = signature(x = "SubsetSpatialExperiment", value = "NULL"),
+  definition = function(x, ..., value) {
+    .colData(x, ...) <- value
+    return(x)
+  }
+)
+
+#' @rdname ExperimentSubset-rowData-colData
+setReplaceMethod(
+  f = "colData",
+  signature = signature(x = "SubsetSpatialExperiment", value = "data.frame"),
+  definition = function(x, ..., value) {
+    .colData(x, ...) <- value
+    return(x)
+  }
+)
+
+#' @rdname ExperimentSubset-rowData-colData
+setReplaceMethod(
+  f = "colData",
+  signature = signature(x = "SubsetSpatialExperiment", value = "ANY"),
+  definition = function(x, ..., value) {
+    # every value that reaches this method is an error from .colData<-
+    `.colData<-`(x, ..., value = value)
+  }
+)
+
 #' @rdname subsetColnames
 setMethod(
   f = "subsetColnames",
-  signature = c(x = "SubsetSpatialExperiment", subsetName = "character"),
-  definition = function(x, subsetName)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName) {
     .subsetColnames(x, subsetName)
   }
 )
@@ -415,9 +462,8 @@ setMethod(
 #' @rdname subsetColnames
 setReplaceMethod(
   f = "subsetColnames",
-  signature = c(x = "SubsetSpatialExperiment", subsetName = "character"),
-  definition = function(x, subsetName, value)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName, value) {
     .subsetColnames(x, subsetName) <- value
     return(x)
   }
@@ -426,9 +472,8 @@ setReplaceMethod(
 #' @rdname subsetRownames
 setMethod(
   f = "subsetRownames",
-  signature = c(x = "SubsetSpatialExperiment", subsetName = "character"),
-  definition = function(x, subsetName)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName) {
     .subsetRownames(x, subsetName)
   }
 )
@@ -436,9 +481,8 @@ setMethod(
 #' @rdname subsetRownames
 setReplaceMethod(
   f = "subsetRownames",
-  signature = c(x = "SubsetSpatialExperiment", subsetName = "character"),
-  definition = function(x, subsetName, value)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName, value) {
     .subsetRownames(x, subsetName) <- value
     return(x)
   }
@@ -447,65 +491,72 @@ setReplaceMethod(
 #' @rdname getSubsetAssay
 setMethod(
   f = "getSubsetAssay",
-  signature = c(
-    x ="SubsetSpatialExperiment",
-    subsetName = "character"),
+  signature = signature(x = "SubsetSpatialExperiment"),
   definition = function(x,
-                        subsetName)
-  {
-    assay(x = x, i = subsetName)
-  }
-)
-
-#' @rdname reducedDimNames-set
-setReplaceMethod(
-  f = "reducedDimNames",
-  signature = "ANY",
-  definition = function(x, subsetName, value)
-  {
-    if (!missing(subsetName)) {
-      if (is.null(x@subsets[[subsetName]])) {
-        stop(paste(
-          subsetName,
-          "does not exist in the subsets slot of the object."
-        ))
-      }
-      SingleCellExperiment::reducedDimNames(.internalAssay(.subsets(x)[[subsetName]])) <-
-        value
-    }
-    else{
-      SingleCellExperiment::reducedDimNames(x) <- value
-    }
-    x
-  }
-)
-
-#' @rdname reducedDimNames
-setMethod(
-  f = "reducedDimNames",
-  signature = c("ANY"),
-  definition = function(x, ...)
-  {
-    arglist <- list(...)
-    if(!"subsetName" %in% names(arglist))
-      return(SingleCellExperiment::reducedDimNames(x))
-    subsetName = arglist[["subsetName"]]
+                        subsetName,
+                        subsetAssayName = NULL) {
+    # so a bad subsetName isn't reported as assay()'s i (#85)
+    .checkSubsetName(subsetName)
+    if (is.null(subsetAssayName))
+      return(assay(x = x, i = subsetName))
+    # checked here so the error names subsetName, not assay()'s i (#76)
     .isSubset(x, subsetName)
-    SingleCellExperiment::reducedDimNames(.internalAssay(.subsets(x)[[subsetName]]))
+    assay(x = x, i = subsetName, subsetAssayName = subsetAssayName)
+  }
+)
+
+#' @rdname getSubsetExperiment
+setMethod(
+  f = "getSubsetExperiment",
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x,
+                        subsetName,
+                        parentData = TRUE) {
+    .getSubsetExperiment(x, subsetName, parentData = parentData)
+  }
+)
+
+#' @rdname setSubsetExperiment
+setMethod(
+  f = "setSubsetExperiment",
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x,
+                        subsetName,
+                        value,
+                        unlink = FALSE) {
+    .setSubsetExperiment(x, subsetName, value, unlink = unlink)
   }
 )
 
 #' @rdname subsetSpatialCoords
 setMethod(
   f = "subsetSpatialCoords",
-  signature = c(x = "SubsetSpatialExperiment", subsetName = "character"),
-  definition = function(x, subsetName)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName) {
     .subsetSpatialCoords(x, subsetName)
   }
 )
 
-#' @rdname spatialCoords
+#' @rdname subsetSpatialCoords
+setReplaceMethod(
+  f = "subsetSpatialCoords",
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName, value) {
+    .subsetSpatialCoords(x, subsetName) <- value
+    return(x)
+  }
+)
+
+#' @rdname subsetImgData
+setMethod(
+  f = "subsetImgData",
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName) {
+    .subsetImgData(x, subsetName)
+  }
+)
+
+#' @rdname subsetSpatialCoords
 setMethod(
   f = "spatialCoords",
   signature = signature(x = "SubsetSpatialExperiment"),
@@ -517,14 +568,13 @@ setMethod(
 #' @rdname subsetSpatialData
 setMethod(
   f = "subsetSpatialData",
-  signature = c(x = "SubsetSpatialExperiment", subsetName = "character"),
-  definition = function(x, subsetName, parentSpatialData)
-  {
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, subsetName, parentSpatialData) {
     .subsetSpatialData(x, subsetName, parentSpatialData)
   }
 )
 
-#' @rdname spatialData
+#' @rdname subsetSpatialData
 setMethod(
   f = "spatialData",
   signature = signature(x = "SubsetSpatialExperiment"),
@@ -536,10 +586,70 @@ setMethod(
 #' @rdname subsetSpatialData
 setReplaceMethod(
   f = "subsetSpatialData",
-  signature = c(x = "SubsetSpatialExperiment", subsetName = "character", value = "data.frame"),
-  definition = function(x, subsetName, value)
-  {
+  signature = c(x = "SubsetSpatialExperiment", subsetName = "ANY",
+                value = "ANY"),
+  definition = function(x, subsetName, value) {
     .subsetSpatialData(x, subsetName) <- value
     return(x)
+  }
+)
+
+#' @rdname ExperimentSubset-subsetting
+setMethod(
+  f = "[",
+  signature = signature(x = "SubsetSpatialExperiment"),
+  definition = function(x, i, j, ..., drop = TRUE) {
+    out <- callNextMethod()
+    .remapSubsets(x, out, i, j)
+  }
+)
+
+#' @rdname ExperimentSubset-combine
+setMethod(
+  f = "cbind",
+  signature = "SubsetSpatialExperiment",
+  definition = function(..., deparse.level = 1) {
+    objects <- list(...)
+    .checkCombine(objects, "cols")
+    out <- callNextMethod()
+    .combineSubsets(out, objects, "cols")
+  }
+)
+
+#' @rdname ExperimentSubset-combine
+setMethod(
+  f = "rbind",
+  signature = "SubsetSpatialExperiment",
+  definition = function(..., deparse.level = 1) {
+    objects <- list(...)
+    .checkCombine(objects, "rows")
+    out <- callNextMethod()
+    .combineSubsets(out, objects, "rows")
+  }
+)
+
+#' @rdname ExperimentSubset-combine
+setMethod(
+  f = "combineCols",
+  signature = "SubsetSpatialExperiment",
+  definition = function(x, ..., delayed = TRUE, fill = NA,
+                        use.names = TRUE) {
+    objects <- list(x, ...)
+    .checkSubsetNames(objects)
+    out <- callNextMethod()
+    .combineSubsets(out, objects, "cols", use.names)
+  }
+)
+
+#' @rdname ExperimentSubset-combine
+setMethod(
+  f = "combineRows",
+  signature = "SubsetSpatialExperiment",
+  definition = function(x, ..., delayed = TRUE, fill = NA,
+                        use.names = TRUE) {
+    objects <- list(x, ...)
+    .checkSubsetNames(objects)
+    out <- callNextMethod()
+    .combineSubsets(out, objects, "rows", use.names)
   }
 )

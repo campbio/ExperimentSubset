@@ -6,58 +6,61 @@
 \name{subsetRownames}
 \alias{subsetRownames}
 \alias{subsetRownames<-}
-\alias{subsetRownames,SubsetRangedSummarizedExperiment,character-method}
-\alias{subsetRownames<-,SubsetRangedSummarizedExperiment,character-method}
-\alias{subsetRownames,SubsetSingleCellExperiment,character-method}
-\alias{subsetRownames<-,SubsetSingleCellExperiment,character-method}
-\alias{subsetRownames,SubsetSummarizedExperiment,character-method}
-\alias{subsetRownames<-,SubsetSummarizedExperiment,character-method}
-\alias{subsetRownames,SubsetSpatialExperiment,character-method}
-\alias{subsetRownames<-,SubsetSpatialExperiment,character-method}
-\alias{subsetRownames,SubsetTreeSummarizedExperiment,character-method}
-\alias{subsetRownames<-,SubsetTreeSummarizedExperiment,character-method}
+\alias{subsetRownames,SubsetRangedSummarizedExperiment-method}
+\alias{subsetRownames<-,SubsetRangedSummarizedExperiment-method}
+\alias{subsetRownames,SubsetSingleCellExperiment-method}
+\alias{subsetRownames<-,SubsetSingleCellExperiment-method}
+\alias{subsetRownames,SubsetSummarizedExperiment-method}
+\alias{subsetRownames<-,SubsetSummarizedExperiment-method}
+\alias{subsetRownames,SubsetSpatialExperiment-method}
+\alias{subsetRownames<-,SubsetSpatialExperiment-method}
+\alias{subsetRownames,SubsetTreeSummarizedExperiment-method}
+\alias{subsetRownames<-,SubsetTreeSummarizedExperiment-method}
 \title{subsetRownames}
 \usage{
 subsetRownames(x, subsetName)
 
 subsetRownames(x, subsetName) <- value
 
-\S4method{subsetRownames}{SubsetRangedSummarizedExperiment,character}(x, subsetName)
+\S4method{subsetRownames}{SubsetRangedSummarizedExperiment}(x, subsetName)
 
-\S4method{subsetRownames}{SubsetRangedSummarizedExperiment,character}(x, subsetName) <- value
+\S4method{subsetRownames}{SubsetRangedSummarizedExperiment}(x, subsetName) <- value
 
-\S4method{subsetRownames}{SubsetSingleCellExperiment,character}(x, subsetName)
+\S4method{subsetRownames}{SubsetSingleCellExperiment}(x, subsetName)
 
-\S4method{subsetRownames}{SubsetSingleCellExperiment,character}(x, subsetName) <- value
+\S4method{subsetRownames}{SubsetSingleCellExperiment}(x, subsetName) <- value
 
-\S4method{subsetRownames}{SubsetSummarizedExperiment,character}(x, subsetName)
+\S4method{subsetRownames}{SubsetSummarizedExperiment}(x, subsetName)
 
-\S4method{subsetRownames}{SubsetSummarizedExperiment,character}(x, subsetName) <- value
+\S4method{subsetRownames}{SubsetSummarizedExperiment}(x, subsetName) <- value
 
-\S4method{subsetRownames}{SubsetSpatialExperiment,character}(x, subsetName)
+\S4method{subsetRownames}{SubsetSpatialExperiment}(x, subsetName)
 
-\S4method{subsetRownames}{SubsetSpatialExperiment,character}(x, subsetName) <- value
+\S4method{subsetRownames}{SubsetSpatialExperiment}(x, subsetName) <- value
 
-\S4method{subsetRownames}{SubsetTreeSummarizedExperiment,character}(x, subsetName)
+\S4method{subsetRownames}{SubsetTreeSummarizedExperiment}(x, subsetName)
 
-\S4method{subsetRownames}{SubsetTreeSummarizedExperiment,character}(x, subsetName) <- value
+\S4method{subsetRownames}{SubsetTreeSummarizedExperiment}(x, subsetName) <- value
 }
 \arguments{
 \item{x}{Input \code{ExperimentSubset} object.}
 
-\item{subsetName}{Name of the subset to set \code{colnames} to.}
+\item{subsetName}{Name of the subset to get \code{rownames} from or set
+them to.}
 
 \item{value}{Specify the rownames values to replace.}
 }
 \value{
-A \code{vector} of \code{colnames}.
+A \code{vector} of \code{rownames}.
 
 Input object with rownames set to a subset.
 }
 \description{
-Get \code{rownames} from a subset in the \code{ExperimentSubset} object.
+Get \code{rownames} from a subset in the \code{ExperimentSubset}
+  object.
 
-Set \code{colnames} to a subset in the \code{ExperimentSubset} object.
+Set \code{rownames} to a subset in the
+  \code{ExperimentSubset} object.
 }
 \examples{
 data(sce_chcl, package = "scds")

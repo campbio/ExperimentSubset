@@ -5,30 +5,35 @@
 %   R/SubsetTreeSummarizedExperiment.R
 \name{getSubsetAssay}
 \alias{getSubsetAssay}
-\alias{getSubsetAssay,SubsetRangedSummarizedExperiment,character-method}
-\alias{getSubsetAssay,SubsetSingleCellExperiment,character-method}
-\alias{getSubsetAssay,SubsetSummarizedExperiment,character-method}
-\alias{getSubsetAssay,SubsetSpatialExperiment,character-method}
-\alias{getSubsetAssay,SubsetTreeSummarizedExperiment,character-method}
+\alias{getSubsetAssay,SubsetRangedSummarizedExperiment-method}
+\alias{getSubsetAssay,SubsetSingleCellExperiment-method}
+\alias{getSubsetAssay,SubsetSummarizedExperiment-method}
+\alias{getSubsetAssay,SubsetSpatialExperiment-method}
+\alias{getSubsetAssay,SubsetTreeSummarizedExperiment-method}
 \title{Get subset assay from an \code{ExperimentSubset} object.}
 \usage{
-getSubsetAssay(x, subsetName)
+getSubsetAssay(x, subsetName, subsetAssayName = NULL)
 
-\S4method{getSubsetAssay}{SubsetRangedSummarizedExperiment,character}(x, subsetName)
+\S4method{getSubsetAssay}{SubsetRangedSummarizedExperiment}(x, subsetName, subsetAssayName = NULL)
 
-\S4method{getSubsetAssay}{SubsetSingleCellExperiment,character}(x, subsetName)
+\S4method{getSubsetAssay}{SubsetSingleCellExperiment}(x, subsetName, subsetAssayName = NULL)
 
-\S4method{getSubsetAssay}{SubsetSummarizedExperiment,character}(x, subsetName)
+\S4method{getSubsetAssay}{SubsetSummarizedExperiment}(x, subsetName, subsetAssayName = NULL)
 
-\S4method{getSubsetAssay}{SubsetSpatialExperiment,character}(x, subsetName)
+\S4method{getSubsetAssay}{SubsetSpatialExperiment}(x, subsetName, subsetAssayName = NULL)
 
-\S4method{getSubsetAssay}{SubsetTreeSummarizedExperiment,character}(x, subsetName)
+\S4method{getSubsetAssay}{SubsetTreeSummarizedExperiment}(x, subsetName, subsetAssayName = NULL)
 }
 \arguments{
 \item{x}{Input \code{ExperimentSubset} object.}
 
-\item{subsetName}{Specify 'subset name' or 'subset assay name' to fetch the
-assay from.}
+\item{subsetName}{The name of the subset to fetch the assay from, or an
+assay seen in a subset written as \code{"subset/assay"}.}
+
+\item{subsetAssayName}{\code{character(1)} The name of an assay seen in the
+subset \code{subsetName}: one stored with \code{setSubsetAssay}, or one
+linked from its parent. Default \code{NULL}, which returns the subset's
+slice of its \code{parentAssay}.}
 }
 \value{
 Subset assay
@@ -45,4 +50,8 @@ rows = c(10,11,50,56,98,99,102,105,109, 200),
 cols = c(20,21,40,45,90,99,100,123,166,299),
 parentAssay = "counts")
 getSubsetAssay(es, "subset1")
+# store a changed copy of the subset's counts inside the subset
+subset1Counts <- getSubsetAssay(es, "subset1")
+es <- setSubsetAssay(es, "subset1", subset1Counts + 1, "plusOne")
+getSubsetAssay(es, "subset1", subsetAssayName = "plusOne")
 }

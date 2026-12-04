@@ -1,5 +1,5 @@
 ---
-title: "ExperimentSubset: Manages subsets of data with Bioconductor Experiment objects"
+title: "ExperimentSubset: Manages Subsets of Data with Bioconductor Experiment Objects"
 author:
 - name: Irzam Sarfraz
   affiliation: Department of Computer Science, National Textile University, Faisalabad, Pakistan
@@ -16,26 +16,34 @@ vignette: |
   %\VignetteEncoding{UTF-8}
 ---
 ```{r options, include=FALSE, echo=FALSE}
-knitr::opts_chunk$set(warning=FALSE, error=FALSE, message=FALSE)
+knitr::opts_chunk$set(warning = FALSE, error = FALSE, message = FALSE)
 ```
+
+This vignette is a short introduction. The
+[ExperimentSubset website](https://campbio.github.io/ExperimentSubset/)
+has the full reference and longer articles, including an
+[end-to-end single-cell workflow](https://campbio.github.io/ExperimentSubset/dev/articles/pbmc-workflow.html)
+that keeps every subset of a PBMC data set, from empty droplets to T-cell
+subtypes, in one object.
+
 # Installation
 
-```{r, eval= FALSE}
+```{r install-bioc, eval= FALSE}
 if (!requireNamespace("BiocManager", quietly=TRUE)){
     install.packages("BiocManager")}
 BiocManager::install("ExperimentSubset")
 ```
 
-To install the latest version from Github, use the following code:
+To install the development version from the `devel` branch on GitHub,
+which may need the Bioconductor devel versions of its dependencies:
 
-```{r, eval = FALSE}
-library(devtools)
-install_github("campbio/ExperimentSubset")
+```{r install-github, eval = FALSE}
+BiocManager::install("campbio/ExperimentSubset@devel")
 ```
 
 Loading the package:
 
-```{r}
+```{r load-package}
 library(ExperimentSubset)
 ```
 
@@ -63,16 +71,18 @@ users. It does so by creating references to the subset `rows` and `columns`
 instead of storing a new assay whenever possible instead of actually copying
 the redundant data. Functions from `SingleCellExperiment` such as `assay`, 
 `rowData` and `colData` can be used for regular assays as one would normally do,
-as well as with newly created subsets of the data. This allows the users to use 
-the `ExperimentSubset` container simply as if they were using 
-`SingleCellExperiment` container with no change required to the existing code. 
+as well as with newly created subsets of the data. Most code written for the
+input object also works on the `ExperimentSubset` object, and subsets are
+reached through an extra `subsetName` argument and the subset methods described
+below. Subsetting an object that contains subsets with `[` is not supported
+yet.
 
 # Overview of the `ExperimentSubset` class
 The `ExperimentSubset` package is composed of multiple classes that support
 subsets management capability depending upon the class of the input experiment
 object. The currently supported experiment classes which can be used with
-`ExperimentSubset` include `SummarizedExperiment`, `RangedSummarizedExperiment`
-and `SingleCellExperiment`.
+`ExperimentSubset` are `SummarizedExperiment`, `RangedSummarizedExperiment`,
+`SingleCellExperiment`, `TreeSummarizedExperiment` and `SpatialExperiment`.
 
 The `ExperimentSubset` package adds an additional slot `subsets` to the objects
 from these classes which enables support for the creation and management of 
@@ -91,22 +101,24 @@ inside the subset.
 
 # Core methods of `ExperimentSubset` class
 
-While all methods available with `SummarizedExperiment` and
-`SingleCellExperiment` classes have been overridden to support the
-`ExperimentSubset` class with additional support for subsets, some core methods
-for the creation and manipulation of subsets have been provided with the 
-`ExperimentSubset` class.
+Many methods of the `SummarizedExperiment` and `SingleCellExperiment` classes
+accept an additional `subsetName` argument to work on a subset, as described in
+the section on overridden methods below. In addition, some core methods for the
+creation and manipulation of subsets are provided with the `ExperimentSubset`
+class.
 
 ## `ExperimentSubset` constructor
 
 The constructor method allows the creation of an `ExperimentSubset` object from
-an input experiment object as long as it is inherited from 
-`SummarizedExperiment` class. Additionally, if needed, a subset can be directly
+an input experiment object of one of the five supported classes listed above.
+Additionally, if needed, a subset can be directly
 created from within the constructor by providing input a named list to the 
 `subset` parameter.
 
-```{r}
-counts <- matrix(rpois(100, lambda = 10), ncol=10, nrow=10)
+```{r construct-from-sce}
+#set a seed so the random counts below are reproducible
+set.seed(1)
+counts <- matrix(rpois(100, lambda = 10), ncol = 10, nrow = 10)
 sce <- SingleCellExperiment(list(counts = counts))
 es <- ExperimentSubset(sce)
 es
@@ -116,26 +128,26 @@ Additionally, an `ExperimentSubset` object can also be created directly from
 generally loaded data such as counts matrices, which can be passed to the
 constructor function in a list.
 
-```{r}
-counts <- matrix(rpois(100, lambda = 10), ncol=10, nrow=10)
+```{r construct-from-list}
+counts <- matrix(rpois(100, lambda = 10), ncol = 10, nrow = 10)
 ExperimentSubset(list(counts = counts))
 ```
 
 ## `createSubset`
 
 The `createSubset` method as evident from the name, creates a subset from an
-already available `assay` in the object. The `subsetName` (a `character` string),
-`rowIndices` (a `numeric` or `character` `vector`), `colIndices` (a `numeric` or 
+already available `assay` in the object. The `subsetName` (a `character`
+string), `rows` (a `numeric` or `character` `vector`), `cols` (a `numeric` or
 `character` `vector`) and `parentAssay` (a `character` string) are the standard
-parameters of the `createSubset` method. If `rowIndices` or `colIndices` are
-`missing` or `NULL`, all of the rows or columns are selected from the specified
+parameters of the `createSubset` method. If `rows` or `cols` are `missing` or
+`NULL`, all of the rows or columns are selected from the specified
 `parentAssay`. If `parentAssay` is `missing` or `NULL`, the first available
 assay from the parent object is linked as the parent of this subset. The
-`parentAssay` can be an `assay` in the parent object, a subset or an `assay` 
-within a subset. 
+`parentAssay` can be an `assay` in the parent object, a subset, or an `assay`
+seen in a subset, written as `"subset/assay"`.
 
-```{r}
-es <- createSubset(es, 
+```{r create-subset}
+es <- createSubset(es,
                    subsetName = "subset1",
                    rows = c(1:2),
                    cols = c(1:5),
@@ -146,20 +158,20 @@ es
 ## `setSubsetAssay` and `getSubsetAssay`
 
 The `setSubsetAssay` method should be used when a subset `assay` needs to be 
-stored either in a previously created subset. This is specifically
+stored in a previously created subset. This is specifically
 different from the `createSubset` method which only creates a subset by
 referencing to a defined `parentAssay` where the `internalAssay` of the subset
 has no assays stored. The `setSubsetAssay` method however, is used to store an
 `assay` in this `internalAssay` slot of the subset which in fact is a subset
 experiment object of the same class as the parent object.
 
-```{r}
+```{r set-subset-assay}
 subset1Assay <- assay(es, "subset1")
-subset1Assay[,] <- subset1Assay[,] + 1
-es <- setSubsetAssay(es, 
-                  subsetName = "subset1", 
-                  inputMatrix = subset1Assay, 
-                  subsetAssayName = "subset1Assay")
+subset1Assay[, ] <- subset1Assay[, ] + 1
+es <- setSubsetAssay(es,
+                     subsetName = "subset1",
+                     inputMatrix = subset1Assay,
+                     subsetAssayName = "subset1Assay")
 es
 ```
 
@@ -171,17 +183,62 @@ parameter which represents the name of the new assay.
 
 To get a subset assay, `getSubsetAssay` method can be used:
 
-```{r}
+```{r get-subset-assay}
 #get assay from 'subset1'
-getSubsetAssay(es, "subset1")
+getSubsetAssay(es, subsetName = "subset1")
 
-#get internal 'subset1Assay'
-getSubsetAssay(es, "subset1Assay")
+#get 'subset1Assay', stored inside 'subset1'
+getSubsetAssay(es, subsetName = "subset1", subsetAssayName = "subset1Assay")
+
+#the same assay, named as "subset/assay"
+getSubsetAssay(es, subsetName = "subset1/subset1Assay")
+```
+
+A subset also sees the assays of its parent, sliced to its rows and columns,
+under the same names: these are *linked* assays, and they are not copied.
+Each subset has its own names, so two subsets made from the same parent can
+store an assay with the same name. Storing an assay with a name the subset
+already sees through its parent needs `unlink = TRUE`, or `unlink =` that
+name, which makes the subset (and subsets made from it) use its own version
+from then on.
+
+```{r subset-assay-names}
+#'subset1' sees its own assay and the main 'counts' it was made from
+subsetAssayNames(es, subsetName = "subset1")
 ```
 
 Apart from `setSubsetAssay` and `getSubsetAssay` methods, `assay` and `assay<-`
 methods can also be used for the same purpose. Their usage has been described
 in the overridden methods section below.
+
+## `getSubsetExperiment` and `setSubsetExperiment`
+
+`getSubsetExperiment` returns a subset as a standalone object of the main
+object's class, here a `SingleCellExperiment`, with the assays the subset
+sees (its own and the linked ones), its colData, rowData, reducedDims and
+metadata. Any tool written for that class can then be run on it.
+`setSubsetExperiment` stores the result back in the subset: what the object
+holds replaces the subset's own data, while linked assays that are
+unchanged are not copied. A linked assay that the tool changed is an error
+unless `unlink` allows it: `unlink = TRUE` stores every changed linked assay
+as the subset's own, and `unlink = "decontXcounts"` only that one, so a
+change to `counts` made by mistake still stops with an error. A message
+names each assay that is unlinked.
+
+```{r get-subset-experiment}
+#take 'subset1' out as a SingleCellExperiment
+subset1 <- getSubsetExperiment(es, subsetName = "subset1")
+subset1
+
+#add a colData column and a reducedDim, as a tool might
+subset1$group <- c("a", "a", "b", "b", "b")
+reducedDim(subset1, "example") <- matrix(1:10, nrow = 5)
+
+#store them back in 'subset1'
+es <- setSubsetExperiment(es, subsetName = "subset1", value = subset1)
+colData(es, subsetName = "subset1")
+reducedDimNames(es, subsetName = "subset1")
+```
 
 ## `subsetSummary`
 
@@ -193,7 +250,7 @@ current condition of the object. The most important piece of information
 displayed by this method is the hierarchical 'parent-subset' link against each
 subset in the object.
 
-```{r}
+```{r subset-summary}
 subsetSummary(es)
 ```
 
@@ -203,49 +260,56 @@ Helper methods have been provided for use by the users during specific
 circumstances while manipulating subsets of data. These helper methods and 
 their short descriptions are given below:
 
-1. `subsetNames` Returns the names of all available subsets (excluding internal subset assays)
-2. `subsetAssayNames` Returns the names of all available subsets (including internal subset assays)
-3. `subsetCount` Returns the total count of the subsets (excluding internal subset assays)
-4. `subsetAssayCount` Returns the total count of the subsets (including internal subset assays)
+1. `subsetNames` Returns the names of all available subsets (excluding
+   internal subset assays)
+2. `subsetAssayNames` Returns the names of all available subsets (including
+   internal subset assays)
+3. `subsetCount` Returns the total count of the subsets (excluding internal
+   subset assays)
+4. `subsetAssayCount` Returns the total count of the subsets (including
+   internal subset assays)
 5. `subsetDim` Returns the dimensions of a specified subset
 6. `subsetColData` Gets or sets colData from/to a subset
 7. `subsetRowData` Gets or sets rowData from/to a subset
 8. `subsetColnames` Gets or sets colnames from/to a subset
 9. `subsetRownames` Gets or sets rownames from/to a subset
-10. `subsetParent` Returns the 'subset-parent` link of a specified subset
+10. `subsetParent` Returns the 'subset-parent' link of a specified subset
 11. `setSubsetAssay` Sets an assay to a subset
 12. `getSubsetAssay` Gets an assay from a subset
+13. `getSubsetExperiment` Returns a subset as a standalone experiment object
+14. `setSubsetExperiment` Stores a standalone experiment object in a subset
 
 ### subsetColData & subsetRowData
 
-Both `subsetColData` and `subsetrowData` getter methods take in an additional 
+Both `subsetColData` and `subsetRowData` getter methods take in an additional 
 logical parameter `parentColData` or `parentRowData` that specifies if the 
 returned 'colData' or 'rowData' should include the 'colData' and 'rowData' 
 from the parent object as well. By default, `parentColData` and `parentRowData` 
 parameters are set to `FALSE`. Same applies to the usage of inherited `rowData` 
 and `colData` methods.
 
-```{r}
-#store colData to parent object
-colData(es) <- cbind(colData(es), sampleID = seq(1:dim(es)[2]))
+```{r subset-coldata}
+#number of columns in 'subset1'
+subset1Columns <- subsetDim(es, subsetName = "subset1")[2]
 
-#store colData to 'subset1' using option 1
-colData(es, subsetName = "subset1") <- cbind(
-  colData(es, subsetName = "subset1"), 
-  subsetSampleID1 = seq(1:subsetDim(es, "subset1")[2]))
+#store a colData column in the parent object
+colData(es)$sampleID <- seq_len(ncol(es))
 
-#store colData to 'subset1' using option 2
-subsetColData(es, "subset1") <- cbind(
-  subsetColData(es, "subset1"), 
-  subsetSampleID2 = seq(1:subsetDim(es, "subset1")[2]))
+#store a colData column in 'subset1' using option 1
+colData(es, subsetName = "subset1")$subsetSampleID1 <- seq_len(subset1Columns)
+
+#store a colData column in 'subset1' using option 2
+subsetColData(es, subsetName = "subset1")$subsetSampleID2 <-
+  seq_len(subset1Columns)
 
 #get colData from 'subset1' without parent colData
-subsetColData(es, "subset1", parentColData = FALSE)
+subsetColData(es, subsetName = "subset1", parentColData = FALSE)
 
 #get colData from 'subset1' with parent colData
-subsetColData(es, "subset1", parentColData = TRUE)
+subsetColData(es, subsetName = "subset1", parentColData = TRUE)
 
-#same applies to `colData` and `rowData` methods when using with subsets
+#the same works with the `colData` method (and with `rowData` and the
+#`parentRowData` parameter for row data)
 colData(es, subsetName = "subset1", parentColData = FALSE) #without parent data
 colData(es, subsetName = "subset1", parentColData = TRUE) #with parent data
 
@@ -263,9 +327,16 @@ or from any subset by passing the optional `subsetName` parameter.
 The methods include `rowData`, `rowData<-`, `colData`,
 `colData<-`, `metadata`, `metadata<-`, `reducedDim`, `reducedDim<-`, 
 `reducedDims`, `reducedDims<-`, `reducedDimNames`, `reducedDimNames<-`,
-`altExp`, `altExp<-`, `altExps`, `altExps<-`, `altExpNames` and `altExpNames<-`.
-All of the methods can be used with the subsets by providing the optional 
+`altExp`, `altExp<-`, `altExps`, `altExps<-`, `altExpNames` and
+`altExpNames<-`, and for `SpatialExperiment` objects `spatialCoords`. All of
+these methods can be used with the subsets by providing the optional
 `subsetName` parameter.
+For `SpatialExperiment` objects, `subsetSpatialCoords<-` also stores a
+subset's own coordinates, for example after a transformation, and
+`subsetImgData()` returns the images of the subset's samples. For
+`TreeSummarizedExperiment` objects, `subsetRowTree()` and `subsetColTree()`
+return the tree a subset uses, and `subsetRowTree<-` and `subsetColTree<-`
+store a tree of its own.
 
 ### assay-get & assay-set inherited methods
 An exception to the above approach is the use of `assay` and `assay<-` methods,
@@ -276,9 +347,9 @@ assay inside the subset, we need to specify the subset name inside which the
 assay should be stored as `i` parameter and define the new name of the subset
 assay as the additional `subsetAssayName` parameter.
 
-```{r}
+```{r assay-setter}
 #creating a dummy ES object
-counts <- matrix(rpois(100, lambda = 10), ncol=10, nrow=10)
+counts <- matrix(rpois(100, lambda = 10), ncol = 10, nrow = 10)
 sce <- SingleCellExperiment(list(counts = counts))
 es <- ExperimentSubset(sce)
 
@@ -292,18 +363,19 @@ es <- createSubset(es, subsetName = "subset1", rows = c(1:2), cols = c(1:4))
 #should be stored and an additional 'subsetAssayName' parameter which defines
 #the name of the new assay
 assay(
-  x = es, 
-  i = "subset1", 
-  subsetAssayName = "subset1InternalAssay") <- matrix(rpois(100, lambda = 10), 
-                                                      ncol=4, nrow=2)
+  x = es,
+  i = "subset1",
+  subsetAssayName = "subset1InternalAssay"
+) <- matrix(rpois(8, lambda = 10), ncol = 4, nrow = 2)
 ```
 
 Using `assay` getter method is simple, as no additional parameter is required
 unlike in the setter method. 
 
-```{r}
-#assay getter has parameters 'x' which is the input object, 'i' which can either
-#be a assay name in the parent object, a subset name or a subset assay name
+```{r assay-getter}
+#assay getter has parameters 'x' which is the input object and 'i' which can
+#be an assay name in the parent object or a subset name; an assay inside a
+#subset is chosen with 'subsetAssayName' or named as "subset/assay"
 
 #getting 'counts' from parent es object
 assay(
@@ -320,7 +392,8 @@ assay(
 #getting the 'subset1InternalAssay' from inside the 'subset1'
 assay(
   x = es,
-  i = "subset1InternalAssay"
+  i = "subset1",
+  subsetAssayName = "subset1InternalAssay"
 )
 ```
 
@@ -329,8 +402,8 @@ assay(
 Creating the `ExperimentSubset` object is as simple as passing an experiment
 object to the `ExperimentSubset` constructor:
 
-```{r}
-counts <- matrix(rpois(100, lambda = 10), ncol=10, nrow=10)
+```{r toy-object}
+counts <- matrix(rpois(100, lambda = 10), ncol = 10, nrow = 10)
 sce <- SingleCellExperiment(list(counts = counts))
 es <- ExperimentSubset(sce)
 subsetSummary(es)
@@ -338,8 +411,8 @@ subsetSummary(es)
 
 Create a subset that includes the first 5 rows and columns only:
 
-```{r}
-es <- createSubset(es, 
+```{r create-subset1}
+es <- createSubset(es,
                    subsetName = "subset1",
                    rows = c(1:5),
                    cols = c(1:5),
@@ -349,8 +422,8 @@ subsetSummary(es)
 
 Create another subset from `subset1` by only keeping the first two rows:
 
-```{r}
-es <- createSubset(es, 
+```{r create-subset2}
+es <- createSubset(es,
                    subsetName = "subset2",
                    rows = c(1:2),
                    cols = c(1:5),
@@ -360,105 +433,131 @@ subsetSummary(es)
 
 Get `assay` from `subset2` and update values:
 
-```{r}
+```{r modify-subset2-assay}
 subset2Assay <- assay(es, "subset2")
-subset2Assay[,] <- subset2Assay[,] + 1
+subset2Assay[, ] <- subset2Assay[, ] + 1
 ```
 
 Store the updated `assay` back to `subset2` using one of the two approaches:
 
-```{r}
+```{r store-subset2-assay}
 #approach 1
-es <- setSubsetAssay(es, 
-                  subsetName = "subset2", 
-                  inputMatrix = subset2Assay, 
-                  subsetAssayName = "subset2Assay_a1")
+es <- setSubsetAssay(es,
+                     subsetName = "subset2",
+                     inputMatrix = subset2Assay,
+                     subsetAssayName = "subset2Assay_a1")
 
 #approach 2
 assay(es, "subset2", subsetAssayName = "subset2Assay_a2") <- subset2Assay
 subsetSummary(es)
 ```
 
-Store an experiment object in the `altExp` slot of `subset2`:
+A subset also sees the main object's alternative experiments (`altExps`),
+cut to its cells but with all of their features, and stores only what it
+changes in them, as for assays: a changed linked assay of an `altExp` needs
+`unlink`, with the assay named as `"altExpName/assayName"`. See
+`?"ExperimentSubset-altExp"`. Store an experiment object of its own in the
+`altExp` slot of `subset2`:
 
-```{r}
-altExp(x = es,
-       e = "subset2_alt1",
-       subsetName = "subset2") <- SingleCellExperiment(assay = list(
-         counts = assay(es, "subset2")
-       ))
+```{r subset-altexp}
+# an experiment object holding the counts of subset2
+subset2Counts <- assay(es, "subset2")
+subset2Alt <- SingleCellExperiment(assays = list(counts = subset2Counts))
+# store it as an altExp of subset2
+altExp(x = es, e = "subset2_alt1", subsetName = "subset2") <- subset2Alt
 ```
 
 Show the current condition of `ExperimentSubset` object:
 
-```{r}
+```{r toy-summary}
 subsetSummary(es)
 ```
 
 
-# Using the `ExperimentSubset` object: An example with real single cell RNA-seq data
+# Using the `ExperimentSubset` object: an example with real scRNA-seq data
+
+This short example on the PBMC 4k data set isn't run when the vignette is
+built. For a complete, runnable workflow on the same data, from raw
+droplets through quality control, decontamination, clustering and
+annotation to a re-analysis of the T cells, see the
+[single-cell workflow article](https://campbio.github.io/ExperimentSubset/dev/articles/pbmc-workflow.html).
 
 Installing and loading required packages:
-```{r, eval = FALSE}
+```{r install-pbmc-packages, eval = FALSE}
 if (!requireNamespace("BiocManager", quietly = TRUE))
     install.packages("BiocManager")
-BiocManager::install(version = "3.11", ask = FALSE)
-BiocManager::install(c("TENxPBMCData", "scater", "scran"))
+BiocManager::install(c("TENxPBMCData", "scrapper"))
 ```
-```{r, eval = FALSE}
+```{r load-pbmc-packages, eval = FALSE}
 library(ExperimentSubset)
 library(TENxPBMCData)
-library(scater)
-library(scran)
+library(scrapper)
 ```
 
 Load PBMC4K dataset and create `ExperimentSubset` object:
 
-```{r, eval = FALSE}
+```{r load-pbmc, eval = FALSE}
 tenx_pbmc4k <- TENxPBMCData(dataset = "pbmc4k")
 es <- ExperimentSubset(tenx_pbmc4k)
 subsetSummary(es)
 ```
 
-Compute `perCellQCMetrics` on `counts` matrix:
+Compute per-cell QC metrics on the `counts` matrix using the `scrapper`
+library and store the total count (`sum`) for each cell:
 
-```{r, eval = FALSE}
-perCellQCMetrics <- perCellQCMetrics(assay(es, "counts"))
-colData(es) <- cbind(colData(es), perCellQCMetrics)
+```{r qc-metrics, eval = FALSE}
+qcMetrics <- computeRnaQcMetrics(assay(es, "counts"), subsets = list())
+colData(es)$sum <- qcMetrics$sum
 ```
 
 Filter cells with low column sum and create a new subset called 'filteredCells':
 
-```{r, eval = FALSE}
+```{r filter-cells, eval = FALSE}
 filteredCellsIndices <- which(colData(es)$sum > 1500)
-es <- createSubset(es, "filteredCells", cols = filteredCellsIndices, parentAssay = "counts")
+es <- createSubset(es, subsetName = "filteredCells",
+                   cols = filteredCellsIndices, parentAssay = "counts")
 subsetSummary(es)
 ```
 
-Normalize 'filteredCells' subset using `scater` library and store it back:
+Normalize 'filteredCells' subset using `scrapper` library and store it back.
+Size factors are computed from each cell's total count and centered at one:
 
-```{r, eval = FALSE}
-assay(es, "filteredCells", subsetAssayName = "filteredCellsNormalized") <- normalizeCounts(assay(es, "filteredCells"))
+```{r normalize, eval = FALSE}
+filteredCounts <- assay(es, "filteredCells")
+filteredSizeFactors <- centerSizeFactors(colSums(filteredCounts))
+normalizedCounts <- normalizeCounts(filteredCounts,
+                                    size.factors = filteredSizeFactors)
+assay(es, "filteredCells",
+      subsetAssayName = "filteredCellsNormalized") <- normalizedCounts
 subsetSummary(es)
 ```
 
-Find highly variable genes from the normalized assay in the previous step using `scran` library against the 'filteredCells' subset only:
+Find highly variable genes from the normalized assay in the previous step
+using `scrapper` library against the 'filteredCells' subset only:
 
-```{r, eval = FALSE}
-topHVG1000 <- getTopHVGs(modelGeneVar(assay(es, "filteredCellsNormalized")), n = 1000)
-es <- createSubset(es, "hvg1000", rows = topHVG1000, parentAssay = "filteredCellsNormalized")
+```{r variable-genes, eval = FALSE}
+normalizedCounts <- assay(es, "filteredCells/filteredCellsNormalized")
+geneVariances <- modelGeneVariances(normalizedCounts)
+residualVariances <- geneVariances$statistics$residuals
+topHVG2000 <- chooseHighlyVariableGenes(residualVariances, top = 2000)
+es <- createSubset(es, subsetName = "hvg2000", rows = topHVG2000,
+                   parentAssay = "filteredCells/filteredCellsNormalized")
 subsetSummary(es)
 ```
 
-Run 'PCA' on the highly variable genes computed in the last step using `scater` library against the 'filteredCells' subset only:
+Run 'PCA' on the highly variable genes computed in the last step using
+`scrapper` library against the 'hvg2000' subset only. `runPca` returns the PCs
+in rows, so transpose them to put cells in rows:
 
-```{r, eval = FALSE}
-reducedDim(es, type = "PCA", subsetName = "hvg1000") <- calculatePCA(assay(es, "hvg1000"))
+```{r pca, eval = FALSE}
+pcaResult <- runPca(assay(es, "hvg2000"))
+pcaScores <- t(pcaResult$components)
+reducedDim(es, type = "PCA", subsetName = "hvg2000") <- pcaScores
 ```
 
 Show the current condition of the `ExperimentSubset` object:
 
-```{r, eval = FALSE}
+```{r pbmc-summary, eval = FALSE}
 subsetSummary(es)
 ```
 
@@ -476,52 +575,60 @@ subsetSummary(es)
 2. `createSubset`
 3. `setSubsetAssay`
 4. `getSubsetAssay`
-5. `subsetSummary`
-6. `subsetParent`
-7. `subsetCount`
-8. `subsetAssayCount`
-9. `subsetNames`
-10. `subsetAssayNames`
-11. `subsetDim`
-12. `subsetRowData`
-13. `subsetColData`
-14. `subsetColnames`
-15. `subsetRownames`
-16. `subsetRowData<-`
-17. `subsetColData<-`
-18. `subsetColnames<-`
-19. `subsetRownames<-`
-20. `show`
-21. `assay`
-22. `assay<-`
-23. `rowData` 
-24. `rowData<-`
-25. `colData`
-26. `colData<-`
-27. `metadata`
-28. `metadata<-`
-29. `reducedDim`
-30. `reducedDim<-`
-31. `reducedDims`
-32. `reducedDims<-`
-33. `reducedDimNames`
-34. `reducedDimNames<-`
-35. `altExp`
-36. `altExp<-`
-37. `altExps`
-38. `altExps<-`
-39. `altExpNames`
-40. `altExpNames<-`
-41. `subsetSpatialCoords`
-42. `subsetSpatialData`
-43. `subsetSpatialData<-`
-44. `subsetRowLinks`
-45. `subsetColLinks`
-46. `spatialCoords`
-47. `spatialData`
-48. `spatialData<-`
-49. `rowLinks`
-50. `colLinks`
+5. `getSubsetExperiment`
+6. `setSubsetExperiment`
+7. `subsetSummary`
+8. `subsetParent`
+9. `subsetCount`
+10. `subsetAssayCount`
+11. `subsetNames`
+12. `subsetAssayNames`
+13. `subsetDim`
+14. `subsetRowData`
+15. `subsetColData`
+16. `subsetColnames`
+17. `subsetRownames`
+18. `subsetRowData<-`
+19. `subsetColData<-`
+20. `subsetColnames<-`
+21. `subsetRownames<-`
+22. `show`
+23. `assay`
+24. `assay<-`
+25. `rowData` 
+26. `rowData<-`
+27. `colData`
+28. `colData<-`
+29. `metadata`
+30. `metadata<-`
+31. `reducedDim`
+32. `reducedDim<-`
+33. `reducedDims`
+34. `reducedDims<-`
+35. `reducedDimNames`
+36. `reducedDimNames<-`
+37. `altExp`
+38. `altExp<-`
+39. `altExps`
+40. `altExps<-`
+41. `altExpNames`
+42. `altExpNames<-`
+43. `subsetSpatialCoords`
+44. `subsetSpatialCoords<-`
+45. `subsetImgData`
+46. `subsetSpatialData` (deprecated; use `subsetColData`)
+47. `subsetSpatialData<-` (defunct; use `colData` with `subsetName`)
+48. `subsetRowLinks`
+49. `subsetColLinks`
+50. `subsetRowTree`
+51. `subsetRowTree<-`
+52. `subsetColTree`
+53. `subsetColTree<-`
+54. `spatialCoords`
+55. `spatialData` (deprecated with `subsetName`; use `subsetColData`)
+56. `spatialData<-`
+57. `rowLinks`
+58. `colLinks`
 
 # Implementation Details
 
@@ -531,12 +638,16 @@ below:
 ## Inherited parent object
 
 The `ExperimentSubset` object during creation is assigned one of the classes
-from `SubsetSummarizedExperiment`, `SubsetRangedSummarizedExperiment` or
-`SubsetSingleCellExperiment` which inherit from the class of the input object.
+`SubsetSummarizedExperiment`, `SubsetRangedSummarizedExperiment`,
+`SubsetSingleCellExperiment`, `SubsetTreeSummarizedExperiment` or
+`SubsetSpatialExperiment`, each of which inherits from the class of the input
+object.
 This ensures that `ExperimentSubset` object can be manipulated in a fashion
 similar to the input object class and so can be used as a drop-in replacement
-for these classes. All methods that are compatible with the input object class
-are compatible with the `ExperimentSubset` objects as well.
+for these classes. Most methods that work on the input object class work on
+the `ExperimentSubset` objects as well, and `[`, `cbind()` and `rbind()` also
+update the subsets. Convert a plain object with `ExperimentSubset()` before
+combining it with `ExperimentSubset` objects.
 
 ## Additional `subsets` slot
 
@@ -565,7 +676,8 @@ linked parent assay for this subset.
 
 A `character` string that stores the name of the immediate parent to which the
 subset is linked. The `parentAssay` can be an `assay` in the parent
-`ExperimentSubset` object or any subset or any `internalAssay` of a subset.
+`ExperimentSubset` object, any subset, or an assay seen in a subset written as
+`"subset/assay"`.
 
 ### `internalAssay`
 
@@ -575,8 +687,17 @@ an empty experiment object with only dimensions set to enable manipulation, but
 can be used to store additional data against a subset such as `assay`, 
 `rowData`, `colData`, `reducedDims`, `altExps` and `metadata`.
 
+# Learn more
+
+- The [ExperimentSubset website](https://campbio.github.io/ExperimentSubset/)
+  documents every function, for the release and for the devel version.
+- The [single-cell workflow article](https://campbio.github.io/ExperimentSubset/dev/articles/pbmc-workflow.html)
+  goes from raw droplets through quality control, decontamination,
+  clustering and annotation to a re-analysis of T cells, keeping all
+  subsets in one object.
+
 # Session Information
 
-```{r}
+```{r session-info}
 sessionInfo()
 ```

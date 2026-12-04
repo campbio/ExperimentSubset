@@ -5,25 +5,25 @@
 %   R/SubsetTreeSummarizedExperiment.R
 \name{setSubsetAssay}
 \alias{setSubsetAssay}
-\alias{setSubsetAssay,SubsetRangedSummarizedExperiment,character,ANY,character-method}
-\alias{setSubsetAssay,SubsetSingleCellExperiment,character,ANY,character-method}
-\alias{setSubsetAssay,SubsetSummarizedExperiment,character,ANY,character-method}
-\alias{setSubsetAssay,SubsetSpatialExperiment,character,ANY,character-method}
-\alias{setSubsetAssay,SubsetTreeSummarizedExperiment,character,ANY,character-method}
-\title{Method for storing new assays inside subsets in ExperimentSubset 
+\alias{setSubsetAssay,SubsetRangedSummarizedExperiment-method}
+\alias{setSubsetAssay,SubsetSingleCellExperiment-method}
+\alias{setSubsetAssay,SubsetSummarizedExperiment-method}
+\alias{setSubsetAssay,SubsetSpatialExperiment-method}
+\alias{setSubsetAssay,SubsetTreeSummarizedExperiment-method}
+\title{Method for storing new assays inside subsets in ExperimentSubset
   objects}
 \usage{
-setSubsetAssay(x, subsetName, inputMatrix, subsetAssayName)
+setSubsetAssay(x, subsetName, inputMatrix, subsetAssayName, unlink = FALSE)
 
-\S4method{setSubsetAssay}{SubsetRangedSummarizedExperiment,character,ANY,character}(x, subsetName, inputMatrix, subsetAssayName)
+\S4method{setSubsetAssay}{SubsetRangedSummarizedExperiment}(x, subsetName, inputMatrix, subsetAssayName, unlink = FALSE)
 
-\S4method{setSubsetAssay}{SubsetSingleCellExperiment,character,ANY,character}(x, subsetName, inputMatrix, subsetAssayName)
+\S4method{setSubsetAssay}{SubsetSingleCellExperiment}(x, subsetName, inputMatrix, subsetAssayName, unlink = FALSE)
 
-\S4method{setSubsetAssay}{SubsetSummarizedExperiment,character,ANY,character}(x, subsetName, inputMatrix, subsetAssayName)
+\S4method{setSubsetAssay}{SubsetSummarizedExperiment}(x, subsetName, inputMatrix, subsetAssayName, unlink = FALSE)
 
-\S4method{setSubsetAssay}{SubsetSpatialExperiment,character,ANY,character}(x, subsetName, inputMatrix, subsetAssayName)
+\S4method{setSubsetAssay}{SubsetSpatialExperiment}(x, subsetName, inputMatrix, subsetAssayName, unlink = FALSE)
 
-\S4method{setSubsetAssay}{SubsetTreeSummarizedExperiment,character,ANY,character}(x, subsetName, inputMatrix, subsetAssayName)
+\S4method{setSubsetAssay}{SubsetTreeSummarizedExperiment}(x, subsetName, inputMatrix, subsetAssayName, unlink = FALSE)
 }
 \arguments{
 \item{x}{\code{ExperimentSubset} Specify the input object.}
@@ -31,10 +31,22 @@ setSubsetAssay(x, subsetName, inputMatrix, subsetAssayName)
 \item{subsetName}{\code{character(1)} Specify the name of the existing subset
 inside which the new subset \code{assay} should be stored.}
 
-\item{inputMatrix}{\code{dgCMatrix} The input subset \code{assay}.}
+\item{inputMatrix}{A matrix-like object (for example a \code{matrix} or
+\code{dgCMatrix}) to store as an \code{assay} in the subset.}
 
 \item{subsetAssayName}{\code{character(1)} Specify the name of the new
-\code{assay} against the \code{inputMatrix} parameter.}
+\code{assay} against the \code{inputMatrix} parameter. It can't contain
+\code{"/"}. A subset sees its parent's assays as linked assays, so a name
+linked from the parent (for example a main \code{assay}) needs
+\code{unlink}.}
+
+\item{unlink}{\code{TRUE}, \code{FALSE} or a character vector of
+\code{assay} names. Store the \code{assay} even though the subset sees an
+assay of that name linked from its parent: with \code{TRUE}, or with a
+character vector that contains \code{subsetAssayName}. The subset, and
+subsets made from it, then use this \code{assay} instead, and a message
+says what was unlinked; the parent's is unchanged. Default
+\code{FALSE}.}
 }
 \value{
 Updated \code{ExperimentSubset} object with the new \code{assay}

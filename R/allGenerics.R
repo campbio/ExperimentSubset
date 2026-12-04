@@ -3,24 +3,21 @@
 #'   input \code{ExperimentSubset} object by specifying the rows and columns to
 #'   include in the subset.
 #' @param x \code{ExperimentSubset} Specify the object from which a subset
-#'   should be created. Input can also be any object inherited from
-#'   \code{SummarizedExperiment} for immediate conversion and subset formation.
-#'   A list of slots can also be passed to directly construct an ES object from
-#'   matrices similar to SE and SCE constructors.
+#'   should be created. Use \code{ExperimentSubset()} first to convert another
+#'   experiment object.
 #' @param subsetName \code{character(1)} Specify the name of the subset to
 #'   create.
-#' @param rows \code{vector("numeric")} Specify the rows to include in this
-#'   subset. If \code{missing} or \code{NULL}, all rows are included in the
-#'   subset. Values can be \code{numeric} or \code{character}. Default
-#'   \code{NULL}.
-#' @param cols \code{vector("numeric")} Specify the columns to include in this
-#'   subset. If \code{missing} or \code{NULL}, all columns are included in the
-#'   subset. Values can be \code{numeric} or \code{character}. Default
-#'   \code{NULL}.
+#' @param rows \code{numeric} or \code{character} vector. Specify the rows to
+#'   include in this subset. If \code{missing} or \code{NULL}, all rows are
+#'   included in the subset. Default \code{NULL}.
+#' @param cols \code{numeric} or \code{character} vector. Specify the columns
+#'   to include in this subset. If \code{missing} or \code{NULL}, all columns
+#'   are included in the subset. Default \code{NULL}.
 #' @param parentAssay \code{character(1)} Specify the parent \code{assay} of the
-#'   subset. This parent \code{assay} must already be available in the
-#'   \code{ExperimentSubset} object. If \code{NULL}, the first available main
-#'   \code{assay} will be marked as parent. Default \code{NULL}.
+#'   subset: the name of a main \code{assay}, of a subset, or of an assay seen
+#'   in a subset written as \code{"subset/assay"}. If \code{NULL}, the first
+#'   available main \code{assay} will be marked as parent. Default
+#'   \code{NULL}.
 #' @return An \code{ExperimentSubset} object that now contains the newly created
 #'   subset.
 #' @rdname createSubset
@@ -36,12 +33,15 @@
 #' es
 setGeneric(
   name = "createSubset",
+  # no braces, so createSubset stays a standardGeneric
+  # nolint start: brace_linter.
   def = function(x,
                  subsetName,
                  rows = NULL,
                  cols = NULL,
                  parentAssay = NULL)
     standardGeneric("createSubset"),
+  # nolint end
   signature = "x"
 )
 
@@ -50,8 +50,12 @@ setGeneric(
 #' @description Retrieves the names of all the subsets as well as the subset
 #'   assays.
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
-#' @return A \code{vector} containing the names of the subsets and the subset
-#'   assays available in the input \code{ExperimentSubset} object.
+#' @param subsetName \code{character(1)} If given, list the assays seen in
+#'   this subset instead: its own assays and those linked from its parent.
+#'   Default \code{NULL}.
+#' @return A \code{vector} containing the names of the subsets followed by
+#'   each assay stored in a subset as \code{"subset/assay"}, or, with
+#'   \code{subsetName}, the names of the assays seen in that subset.
 #' @rdname subsetAssayNames
 #' @importMethodsFrom SummarizedExperiment assayNames
 #' @export
@@ -65,16 +69,16 @@ setGeneric(
 #' assay(es, "subset1",
 #' subsetAssayName = "subset1pAssay") <- assay(es, "subset1")[,] + 1
 #' subsetAssayNames(es)
+#' subsetAssayNames(es, subsetName = "subset1")
 setGeneric(
   name = "subsetAssayNames",
-  def = function(x)
-  {
+  def = function(x, subsetName = NULL) {
     standardGeneric("subsetAssayNames")
   }
 )
 
 #' @title Get names of only the subsets in ExperimentSubset objects
-#' @description Retrieves the names of the available subsets (not the subset 
+#' @description Retrieves the names of the available subsets (not the subset
 #'   assays) in an \code{ExperimentSubset} object.
 #' @param x \code{ExperimentSubset} Specify the input ES object.
 #' @return A \code{vector} of subset names.
@@ -91,22 +95,32 @@ setGeneric(
 #' subsetNames(es)
 setGeneric(
   name = "subsetNames",
-  def = function(x)
-  {
+  def = function(x) {
     standardGeneric("subsetNames")
   }
 )
 
-#' @title Method for storing new assays inside subsets in ExperimentSubset 
+#' @title Method for storing new assays inside subsets in ExperimentSubset
 #'   objects
 #' @description Store a new subset \code{assay} inside a specified subset in the
 #'   input \code{ExperimentSubset} object.
 #' @param x \code{ExperimentSubset} Specify the input object.
 #' @param subsetName \code{character(1)} Specify the name of the existing subset
 #'   inside which the new subset \code{assay} should be stored.
-#' @param inputMatrix \code{dgCMatrix} The input subset \code{assay}.
+#' @param inputMatrix A matrix-like object (for example a \code{matrix} or
+#'   \code{dgCMatrix}) to store as an \code{assay} in the subset.
 #' @param subsetAssayName \code{character(1)} Specify the name of the new
-#'   \code{assay} against the \code{inputMatrix} parameter.
+#'   \code{assay} against the \code{inputMatrix} parameter. It can't contain
+#'   \code{"/"}. A subset sees its parent's assays as linked assays, so a name
+#'   linked from the parent (for example a main \code{assay}) needs
+#'   \code{unlink}.
+#' @param unlink \code{TRUE}, \code{FALSE} or a character vector of
+#'   \code{assay} names. Store the \code{assay} even though the subset sees an
+#'   assay of that name linked from its parent: with \code{TRUE}, or with a
+#'   character vector that contains \code{subsetAssayName}. The subset, and
+#'   subsets made from it, then use this \code{assay} instead, and a message
+#'   says what was unlinked; the parent's is unchanged. Default
+#'   \code{FALSE}.
 #' @return Updated \code{ExperimentSubset} object with the new \code{assay}
 #'   stored inside the specified subset.
 #' @rdname setSubsetAssay
@@ -128,18 +142,20 @@ setGeneric(
   def = function(x,
                  subsetName,
                  inputMatrix,
-                 subsetAssayName)
-  {
+                 subsetAssayName,
+                 unlink = FALSE) {
     standardGeneric("setSubsetAssay")
-  }
+  },
+  signature = "x"
 )
 
 #' @title Subset parent hierarchy retrieval method for ExperimentSubset objects
 #' @description Retrieves a complete 'subset to parent' link from a specified
 #'   subset.
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
-#' @param subsetName \code{character(1)} Specify the name of the subset against
-#'   which the 'subset to parent link' should be retrieved.
+#' @param subsetName \code{character(1)} Specify the name of the subset, or an
+#'   assay stored in a subset as \code{"subset/assay"}, against which the
+#'   'subset to parent link' should be retrieved.
 #' @return A \code{list} containing the 'subset to parent' link.
 #' @rdname subsetParent
 #' @importMethodsFrom SummarizedExperiment assayNames
@@ -153,11 +169,10 @@ setGeneric(
 #' parentAssay = "counts")
 #' assay(es, "subset1",
 #' subsetAssayName = "subset1pAssay") <- assay(es, "subset1")[,] + 1
-#' subsetParent(es, "subset1pAssay")
+#' subsetParent(es, "subset1/subset1pAssay")
 setGeneric(
   name = "subsetParent",
-  def = function(x, subsetName)
-  {
+  def = function(x, subsetName) {
     standardGeneric("subsetParent")
   }
 )
@@ -190,8 +205,7 @@ setGeneric(
 #' subsetSummary(es)
 setGeneric(
   name = "subsetSummary",
-  def = function(x)
-  {
+  def = function(x) {
     standardGeneric("subsetSummary")
   }
 )
@@ -217,33 +231,43 @@ setGeneric(
 #' subsetDim(es, "subset1")
 setGeneric(
   name = "subsetDim",
-  def = function(x, subsetName)
-  {
+  def = function(x, subsetName) {
     standardGeneric("subsetDim")
-  }
+  },
+  signature = "x"
 )
 
 #' @title reducedDimNames
-#' @description A wrapper to the \code{reducedDimNames} from \link[SingleCellExperiment]{reducedDims} method with additional support for subsets.
-#' @param x Input \code{ExperimentSubset} object or any object supported by \code{reducedDimNames} from \link[SingleCellExperiment]{reducedDims} method.
-#' @param ... Additional arguments to pass to into the SCE method.
-#' @return The \code{reducedDimNames} from the specified subset or same as \code{reducedDimNames} from \link[SingleCellExperiment]{reducedDims} when \code{subsetName} is \code{missing}.
+#' @description A wrapper to the \code{reducedDimNames} from
+#'   \link[SingleCellExperiment]{reducedDims} method with additional support for
+#'   subsets.
+#' @param x Input \code{ExperimentSubset} object or any object supported by
+#'   \code{reducedDimNames} from \link[SingleCellExperiment]{reducedDims}
+#'   method.
+#' @param ... Only \code{subsetName}, the name of the subset whose
+#'   \code{reducedDimNames} to get, given by name. Leave it out for the main
+#'   object's. A subset name by position, or any other argument, is an
+#'   error.
+#' @return The \code{reducedDimNames} from the specified subset or same as
+#'   \code{reducedDimNames} from \link[SingleCellExperiment]{reducedDims} when
+#'   \code{subsetName} is \code{missing}.
 #' @rdname reducedDimNames
 #' @export
-#' @examples 
+#' @examples
 #' data(sce_chcl, package = "scds")
 #' es <- ExperimentSubset(sce_chcl)
 #' es <- createSubset(es, "subset1",
-#' rows = c(1:1500), cols = c(1:1500),
+#' rows = c(1:50), cols = c(1:20),
 #' parentAssay = "counts")
-#' reducedDims(es, subsetName = "subset1") <- list(
-#' PCA_1 = scater::calculatePCA(assay(es, "subset1")),
-#' PCA_2 = scater::calculatePCA(assay(es, "subset1")))
+#' # two small reduced dimensions, one row per cell in the subset
+#' set.seed(1)
+#' pca1 <- matrix(rnorm(40), nrow = 20)
+#' pca2 <- matrix(rnorm(40), nrow = 20)
+#' reducedDims(es, subsetName = "subset1") <- list(PCA_1 = pca1, PCA_2 = pca2)
 #' reducedDimNames(es, subsetName = "subset1")
 setGeneric(
   name = "reducedDimNames",
-  def = function(x, ...)
-  {
+  def = function(x, ...) {
     standardGeneric("reducedDimNames")
   }
 )
@@ -266,8 +290,7 @@ setGeneric(
 #' subsetCount(es)
 setGeneric(
   name = "subsetCount",
-  def = function(x)
-  {
+  def = function(x) {
     standardGeneric("subsetCount")
   }
 )
@@ -293,8 +316,7 @@ setGeneric(
 #' subsetAssayCount(es)
 setGeneric(
   name = "subsetAssayCount",
-  def = function(x)
-  {
+  def = function(x) {
     standardGeneric("subsetAssayCount")
   }
 )
@@ -305,12 +327,14 @@ setGeneric(
 #' @param subsetName \code{character(1)} Name of the subset to get
 #'   \code{rowData} from.
 #' @param parentRowData \code{logical(1)} Logical value indicating if parent
-#'   rowData should be combined or not. Default \code{FALSE}.
+#'   rowData should be combined or not. A subset's own column hides the
+#'   main object's column of the same name, with a message if their values
+#'   differ. Default \code{FALSE}.
 #' @return The \code{rowData} from input object.
 #' @rdname subsetRowData
 #' @importMethodsFrom SingleCellExperiment rowData
 #' @export
-#' @examples 
+#' @examples
 #' data(sce_chcl, package = "scds")
 #' es <- ExperimentSubset(sce_chcl)
 #' es <- createSubset(es,
@@ -321,10 +345,10 @@ setGeneric(
 #' subsetRowData(es, "subset1")
 setGeneric(
   name = "subsetRowData",
-  def = function(x, subsetName, parentRowData)
-  {
+  def = function(x, subsetName, parentRowData) {
     standardGeneric("subsetRowData")
-  }
+  },
+  signature = "x"
 )
 
 #' @title Accessor method for colData from subsets in ExperimentSubset objects
@@ -333,12 +357,14 @@ setGeneric(
 #' @param subsetName \code{character(1)} Name of the subset to get
 #'   \code{colData} from.
 #' @param parentColData \code{logical(1)} Logical value indicating if parent
-#'   colData should be combined or not. Default \code{FALSE}.
+#'   colData should be combined or not. A subset's own column hides the
+#'   main object's column of the same name, with a message if their values
+#'   differ. Default \code{FALSE}.
 #' @return The \code{colData} from input object.
 #' @rdname subsetColData
 #' @importMethodsFrom SingleCellExperiment colData
 #' @export
-#' @examples 
+#' @examples
 #' data(sce_chcl, package = "scds")
 #' es <- ExperimentSubset(sce_chcl)
 #' es <- createSubset(es,
@@ -349,10 +375,10 @@ setGeneric(
 #' subsetColData(es, "subset1")
 setGeneric(
   name = "subsetColData",
-  def = function(x, subsetName, parentColData)
-  {
+  def = function(x, subsetName, parentColData) {
     standardGeneric("subsetColData")
-  }
+  },
+  signature = "x"
 )
 
 #' @title Setter method for colData to subsets in ExperimentSubset objects
@@ -360,17 +386,21 @@ setGeneric(
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} Name of the subset to set
 #'   \code{colData} to.
-#' @param value Input \code{DataFrame} to store.
+#' @param value Input \code{DataFrame} to store; a \code{data.frame} is
+#'   converted to one, and \code{NULL} removes the subset's own
+#'   \code{colData} columns. Its rownames must be \code{NULL} or the
+#'   subset's column names, in the same order; other rownames are an error.
+#'   Use \code{subsetColnames<-} to rename columns.
 #' @return Input object with \code{colData} stored.
 #' @rdname subsetColData
 #' @importMethodsFrom SingleCellExperiment colData
 #' @export
 setGeneric(
   name = "subsetColData<-",
-  def = function(x, subsetName, value)
-  {
+  def = function(x, subsetName, value) {
     standardGeneric("subsetColData<-")
-  }
+  },
+  signature = "x"
 )
 
 #' @title Setter method for rowData to subsets in ExperimentSubset objects
@@ -378,52 +408,34 @@ setGeneric(
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} Name of the subset to set
 #'   \code{rowData} to.
-#' @param value Input \code{DataFrame} to store.
+#' @param value Input \code{DataFrame} to store; a \code{data.frame} is
+#'   converted to one, and \code{NULL} removes the subset's own
+#'   \code{rowData} columns. Its rownames must be \code{NULL} or the
+#'   subset's row names, in the same order; other rownames are an error,
+#'   since rows are matched by position. To store a table with other
+#'   rownames, such as gene IDs for rows named by symbol, put its rows in
+#'   the subset's order and set \code{rownames(value) <- NULL} first.
 #' @return Input object with \code{rowData} stored.
 #' @rdname subsetRowData
 #' @importMethodsFrom SingleCellExperiment rowData
 #' @export
 setGeneric(
   name = "subsetRowData<-",
-  def = function(x, subsetName, value)
-  {
+  def = function(x, subsetName, value) {
     standardGeneric("subsetRowData<-")
-  }
-)
-
-#' @title reducedDims<-
-#' @description A wrapper to the \code{reducedDims<-} from \link[SingleCellExperiment]{reducedDims} method with additional support for subsets.
-#' @param x Input \code{ExperimentSubset} object or any object supported by \code{reducedDims<-} from \link[SingleCellExperiment]{reducedDims} method.
-#' @param subsetName Specify the name of the subset to which the \code{reducedDims} should be set to. If \code{missing}, \code{reducedDims<-} from \link[SingleCellExperiment]{reducedDims} method is called on the main object.
-#' @param value A \code{list} of values to set to \code{reducedDims}.
-#' @return Updated input object with \code{reducedDims} set.
-#' @export
-#' @examples
-#' data(sce_chcl, package = "scds")
-#' es <- ExperimentSubset(sce_chcl)
-#' es <- createSubset(es, "subset1",
-#' rows = c(1:1500), cols = c(1:1500),
-#' parentAssay = "counts")
-#' reducedDims(es, subsetName = "subset1") <- list(
-#' PCA_1 = scater::calculatePCA(assay(es, "subset1")),
-#' PCA_2 = scater::calculatePCA(assay(es, "subset1")))
-#' reducedDims(es, subsetName = "subset1")
-setGeneric(
-  name = "reducedDims<-",
-  def = function(x, subsetName, value)
-  {
-    standardGeneric("reducedDims<-")
-  }
+  },
+  signature = "x"
 )
 
 #' @title subsetColnames
-#' @description Get \code{colnames} from a subset in the \code{ExperimentSubset} object.
-#' @param x Input \code{ExperimentSubset} object 
+#' @description Get \code{colnames} from a subset in the \code{ExperimentSubset}
+#'   object.
+#' @param x Input \code{ExperimentSubset} object
 #' @param subsetName Name of the subset to get \code{colnames} from.
 #' @return A \code{vector} of \code{colnames}.
 #' @rdname subsetColnames
 #' @export
-#' @examples 
+#' @examples
 #' data(sce_chcl, package = "scds")
 #' es <- ExperimentSubset(sce_chcl)
 #' es <- createSubset(es,
@@ -434,14 +446,15 @@ setGeneric(
 #' subsetColnames(es, "subset1")
 setGeneric(
   name = "subsetColnames",
-  def = function(x, subsetName)
-  {
+  def = function(x, subsetName) {
     standardGeneric("subsetColnames")
-  }
+  },
+  signature = "x"
 )
 
 #' @title subsetColnames
-#' @description Set \code{colnames} to a subset in the \code{ExperimentSubset} object.
+#' @description Set \code{colnames} to a subset in the \code{ExperimentSubset}
+#'   object.
 #' @param x Input \code{ExperimentSubset} object.
 #' @param subsetName Name of the subset to set \code{colnames} to.
 #' @param value Specify the colname values to replace.
@@ -450,20 +463,22 @@ setGeneric(
 #' @export
 setGeneric(
   name = "subsetColnames<-",
-  def = function(x, subsetName, value)
-  {
+  def = function(x, subsetName, value) {
     standardGeneric("subsetColnames<-")
-  }
+  },
+  signature = "x"
 )
 
 #' @title subsetRownames
-#' @description Get \code{rownames} from a subset in the \code{ExperimentSubset} object.
+#' @description Get \code{rownames} from a subset in the \code{ExperimentSubset}
+#'   object.
 #' @param x Input \code{ExperimentSubset} object.
-#' @param subsetName Name of the subset to get \code{colnames} from.
-#' @return A \code{vector} of \code{colnames}.
+#' @param subsetName Name of the subset to get \code{rownames} from or set
+#'   them to.
+#' @return A \code{vector} of \code{rownames}.
 #' @rdname subsetRownames
 #' @export
-#' @examples 
+#' @examples
 #' data(sce_chcl, package = "scds")
 #' es <- ExperimentSubset(sce_chcl)
 #' es <- createSubset(es,
@@ -474,33 +489,39 @@ setGeneric(
 #' subsetRownames(es, "subset1")
 setGeneric(
   name = "subsetRownames",
-  def = function(x, subsetName)
-  {
+  def = function(x, subsetName) {
     standardGeneric("subsetRownames")
-  }
+  },
+  signature = "x"
 )
 
 #' @title subsetRownames
-#' @description Set \code{colnames} to a subset in the \code{ExperimentSubset} object.
+#' @description Set \code{rownames} to a subset in the
+#'   \code{ExperimentSubset} object.
 #' @param x Input \code{ExperimentSubset} object.
-#' @param subsetName Name of the subset to set \code{colnames} to.
+#' @param subsetName Name of the subset to get \code{rownames} from or set
+#'   them to.
 #' @param value Specify the rownames values to replace.
 #' @return Input object with rownames set to a subset.
 #' @rdname subsetRownames
 #' @export
 setGeneric(
   name = "subsetRownames<-",
-  def = function(x, subsetName, value)
-  {
+  def = function(x, subsetName, value) {
     standardGeneric("subsetRownames<-")
-  }
+  },
+  signature = "x"
 )
 
 #' Get subset assay from an \code{ExperimentSubset} object.
 #'
 #' @param x Input \code{ExperimentSubset} object.
-#' @param subsetName Specify 'subset name' or 'subset assay name' to fetch the
-#'   assay from.
+#' @param subsetName The name of the subset to fetch the assay from, or an
+#'   assay seen in a subset written as \code{"subset/assay"}.
+#' @param subsetAssayName \code{character(1)} The name of an assay seen in the
+#'   subset \code{subsetName}: one stored with \code{setSubsetAssay}, or one
+#'   linked from its parent. Default \code{NULL}, which returns the subset's
+#'   slice of its \code{parentAssay}.
 #' @return Subset assay
 #' @importMethodsFrom SummarizedExperiment assay
 #' @export
@@ -513,129 +534,518 @@ setGeneric(
 #' cols = c(20,21,40,45,90,99,100,123,166,299),
 #' parentAssay = "counts")
 #' getSubsetAssay(es, "subset1")
+#' # store a changed copy of the subset's counts inside the subset
+#' subset1Counts <- getSubsetAssay(es, "subset1")
+#' es <- setSubsetAssay(es, "subset1", subset1Counts + 1, "plusOne")
+#' getSubsetAssay(es, "subset1", subsetAssayName = "plusOne")
 setGeneric(
   name = "getSubsetAssay",
   def = function(x,
-                 subsetName)
-  {
+                 subsetName,
+                 subsetAssayName = NULL) {
     standardGeneric("getSubsetAssay")
-  }
+  },
+  signature = "x"
+)
+
+#' @title Take a subset out as a standalone experiment object
+#' @description Returns a subset as an object of the main object's class
+#'   (for example a \code{SingleCellExperiment}), so that any tool written
+#'   for that class can be run on the subset. Store what the tool added with
+#'   \code{setSubsetExperiment}.
+#' @param x Input \code{ExperimentSubset} object.
+#' @param subsetName \code{character(1)} The name of the subset.
+#' @param parentData \code{logical(1)} Include the main object's rowData and
+#'   colData columns for the subset's rows and columns, as with
+#'   \code{parentRowData} and \code{parentColData}. They are marked so that
+#'   \code{setSubsetExperiment} doesn't store copies of them. A subset's own
+#'   column hides the main object's column of the same name, with a message
+#'   if their values differ. Default \code{TRUE}.
+#' @return An object of the main object's class with the subset's rows and
+#'   columns and row and column names. Its assays are every assay the subset
+#'   sees, its own and those linked from its parent, under their names, with
+#'   the subset's primary assay first. Its rowData and colData are the
+#'   subset's, after the main object's columns if \code{parentData = TRUE}.
+#'   Its altExps are every altExp the subset sees, its own and those linked
+#'   from the main object or a parent subset, cut to its columns (see
+#'   \code{\link{ExperimentSubset-altExp}}). Its reducedDims and metadata
+#'   are the subset's. Everything else,
+#'   such as row ranges, row and column trees, spatial coordinates, images,
+#'   \code{colPairs} and \code{rowPairs}, comes from the main object.
+#' @rdname getSubsetExperiment
+#' @export
+#' @examples
+#' data(sce_chcl, package = "scds")
+#' es <- ExperimentSubset(sce_chcl)
+#' es <- createSubset(es, "subset1", rows = 1:100, cols = 1:50)
+#' subset1 <- getSubsetExperiment(es, "subset1")
+#' subset1
+setGeneric(
+  name = "getSubsetExperiment",
+  def = function(x, subsetName, parentData = TRUE) {
+    standardGeneric("getSubsetExperiment")
+  },
+  signature = "x"
+)
+
+#' @title Store a standalone experiment object back into a subset
+#' @description Stores what a tool added to an object returned by
+#'   \code{getSubsetExperiment}: new assays, rowData and colData columns,
+#'   reducedDims, altExps and metadata.
+#' @param x Input \code{ExperimentSubset} object.
+#' @param subsetName \code{character(1)} The name of the subset.
+#' @param value An object of the main object's class (not a subclass or a
+#'   parent class) with the subset's dimensions and the subset's row and
+#'   column names, in the same order. A tool that drops rows or columns is
+#'   followed by \code{createSubset} instead.
+#' @param unlink \code{TRUE}, \code{FALSE} or a character vector of
+#'   \code{assay} names. Store assays of \code{value} that have the name of
+#'   an assay linked from the subset's parent but different values, as with
+#'   \code{setSubsetAssay}: with \code{TRUE}, every such assay; with a
+#'   character vector, only those it names. An assay of an altExp is named
+#'   \code{"altExpName/assayName"}, such as \code{"ADT/counts"}. Any other
+#'   such assay, of the main object or an altExp, is an error, and nothing
+#'   is stored. A message names each assay that is unlinked.
+#'   Names of assays that are not linked, or unchanged, are ignored, so
+#'   \code{unlink = "decontXcounts"} stores a changed \code{decontXcounts}
+#'   but stops if \code{counts} was changed too. Default \code{FALSE}.
+#' @return Updated \code{ExperimentSubset} object. Linked assays that are
+#'   in \code{value} hold the same values as what the subset sees (whatever
+#'   their dimnames, type or class) are not stored, and neither are the main
+#'   object's rowData and colData columns added by \code{getSubsetExperiment}.
+#'   altExps are stored as \code{altExp<-} stores them (see
+#'   \code{\link{ExperimentSubset-altExp}}): only the assays and data that
+#'   differ from a linked altExp, and a linked altExp missing from
+#'   \code{value} stays linked.
+#'   Everything else in \code{value} replaces the subset's own data: an own
+#'   assay, reducedDim, altExp or column that \code{value} no longer has is
+#'   removed from the subset, except an assay another subset was made from,
+#'   which is an error. Nothing else is stored: not row ranges, row and
+#'   column trees, spatial coordinates, images, \code{colPairs},
+#'   \code{rowPairs} or \code{mainExpName}.
+#' @rdname setSubsetExperiment
+#' @export
+#' @examples
+#' data(sce_chcl, package = "scds")
+#' es <- ExperimentSubset(sce_chcl)
+#' es <- createSubset(es, "subset1", rows = 1:100, cols = 1:50)
+#' subset1 <- getSubsetExperiment(es, "subset1")
+#' # add a reducedDim and a colData column to the standalone object
+#' reducedDim(subset1, "random") <- matrix(rnorm(100), nrow = 50)
+#' subset1$group <- rep(c("a", "b"), 25)
+#' # and store them in the subset
+#' es <- setSubsetExperiment(es, "subset1", subset1)
+#' reducedDimNames(es, subsetName = "subset1")
+setGeneric(
+  name = "setSubsetExperiment",
+  def = function(x, subsetName, value, unlink = FALSE) {
+    standardGeneric("setSubsetExperiment")
+  },
+  signature = "x"
 )
 
 #' @title reducedDimNames<-
-#' @description A wrapper to the \code{reducedDimNames<-} from \link[SingleCellExperiment]{reducedDims} method with additional support for subsets.
-#' @param x Input \code{ExperimentSubset} object or any object supported by \code{reducedDimNames<-} from \link[SingleCellExperiment]{reducedDims} method.
-#' @param subsetName Specify the name of the subset to which the \code{reducedDimNames<-} should be set to. If \code{missing}, \code{reducedDimNames<-} from \link[SingleCellExperiment]{reducedDims} method is called on the main object.
-#' @param value Input value same as \code{reducedDimNames<-} from \link[SingleCellExperiment]{reducedDims} method.
+#' @description A wrapper to the \code{reducedDimNames<-} from
+#'   \link[SingleCellExperiment]{reducedDims} method with additional support for
+#'   subsets.
+#' @param x Input \code{ExperimentSubset} object or any object supported by
+#'   \code{reducedDimNames<-} from \link[SingleCellExperiment]{reducedDims}
+#'   method.
+#' @param subsetName Specify the name of the subset to which the
+#'   \code{reducedDimNames<-} should be set to. If \code{missing},
+#'   \code{reducedDimNames<-} from \link[SingleCellExperiment]{reducedDims}
+#'   method is called on the main object.
+#' @param value Input value same as \code{reducedDimNames<-} from
+#'   \link[SingleCellExperiment]{reducedDims} method.
 #' @return Input object with \code{reducedDimNames<-} set.
 #' @rdname reducedDimNames-set
 #' @export
-#' @examples 
+#' @examples
 #' data(sce_chcl, package = "scds")
 #' es <- ExperimentSubset(sce_chcl)
 #' es <- createSubset(es, "subset1",
-#' rows = c(1:1500), cols = c(1:1500),
+#' rows = c(1:50), cols = c(1:20),
 #' parentAssay = "counts")
-#' reducedDims(es, subsetName = "subset1") <- list(
-#' PCA_1 = scater::calculatePCA(assay(es, "subset1")),
-#' PCA_2 = scater::calculatePCA(assay(es, "subset1")))
+#' # two small reduced dimensions, one row per cell in the subset
+#' set.seed(1)
+#' pca1 <- matrix(rnorm(40), nrow = 20)
+#' pca2 <- matrix(rnorm(40), nrow = 20)
+#' reducedDims(es, subsetName = "subset1") <- list(PCA_1 = pca1, PCA_2 = pca2)
 #' reducedDimNames(es, subsetName = "subset1") <- c("rDim1", "rDim2")
 setGeneric(
   name = "reducedDimNames<-",
-  def = function(x, subsetName, value)
-  {
+  def = function(x, subsetName, value) {
     standardGeneric("reducedDimNames<-")
   }
 )
 
 #' @title Accessor method for rowLinks from subsets in ExperimentSubset objects
-#' @description Get \code{rowLinks} from a subset.
+#' @description Get \code{rowLinks} from a subset: the links of its rows to
+#'   the nodes of the tree that \code{\link{subsetRowTree}} returns.
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} Name of the subset to get
 #'   \code{rowLinks} from.
-#' @param parentRowLinkData \code{logical(1)} Logical value indicating if parent
-#'   rowLinks should be combined or not. Default \code{FALSE}.
-#' @return The \code{rowLinks} from input object.
+#' @param parentRowLinkData \code{logical(1)} If \code{TRUE} (the default),
+#'   a subset without a row tree of its own, or one it was made from, gets
+#'   the links to the main object's row tree. If \code{FALSE}, it gets only
+#'   links to a row tree stored by the subset or one it was made from, and
+#'   \code{NULL} if there is none.
+#' @return The \code{rowLinks} of the subset's rows, with the subset's
+#'   rownames, or \code{NULL}.
 #' @rdname subsetRowLinks
 #' @importMethodsFrom TreeSummarizedExperiment rowLinks
 #' @export
+#' @examples
+#' # a small TreeSummarizedExperiment with a tree on both rows and columns
+#' data("tinyTree", package = "TreeSummarizedExperiment")
+#' counts <- matrix(1:100, nrow = 10)
+#' # name rows and columns after the tips of the tree
+#' rownames(counts) <- tinyTree$tip.label
+#' colnames(counts) <- tinyTree$tip.label
+#' tse <- TreeSummarizedExperiment(assays = list(counts = counts),
+#'                                 rowTree = tinyTree, colTree = tinyTree)
+#' es <- ExperimentSubset(tse)
+#' es <- createSubset(es, "subset1", rows = 1:5, cols = 1:5)
+#' subsetRowLinks(es, subsetName = "subset1")
 setGeneric(
   name = "subsetRowLinks",
-  def = function(x, subsetName, parentRowLinkData)
-  {
+  def = function(x, subsetName, parentRowLinkData = TRUE) {
     standardGeneric("subsetRowLinks")
-  }
+  },
+  signature = "x"
 )
 
 #' @title Accessor method for colLinks from subsets in ExperimentSubset objects
-#' @description Get \code{colLinks} from a subset.
+#' @description Get \code{colLinks} from a subset: the links of its columns
+#'   to the nodes of the tree that \code{\link{subsetColTree}} returns.
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} Name of the subset to get
 #'   \code{colLinks} from.
-#' @param parentColLinkData \code{logical(1)} Logical value indicating if parent
-#'   colLinks should be combined or not. Default \code{FALSE}.
-#' @return The \code{colLinks} from input object.
+#' @param parentColLinkData \code{logical(1)} If \code{TRUE} (the default),
+#'   a subset without a column tree of its own, or one it was made from,
+#'   gets the links to the main object's column tree. If \code{FALSE}, it
+#'   gets only links to a column tree stored by the subset or one it was
+#'   made from, and \code{NULL} if there is none.
+#' @return The \code{colLinks} of the subset's columns, with the subset's
+#'   column names, or \code{NULL}.
 #' @rdname subsetColLinks
 #' @importMethodsFrom TreeSummarizedExperiment colLinks
 #' @export
+#' @examples
+#' # a small TreeSummarizedExperiment with a tree on both rows and columns
+#' data("tinyTree", package = "TreeSummarizedExperiment")
+#' counts <- matrix(1:100, nrow = 10)
+#' # name rows and columns after the tips of the tree
+#' rownames(counts) <- tinyTree$tip.label
+#' colnames(counts) <- tinyTree$tip.label
+#' tse <- TreeSummarizedExperiment(assays = list(counts = counts),
+#'                                 rowTree = tinyTree, colTree = tinyTree)
+#' es <- ExperimentSubset(tse)
+#' es <- createSubset(es, "subset1", rows = 1:5, cols = 1:5)
+#' subsetColLinks(es, subsetName = "subset1")
 setGeneric(
   name = "subsetColLinks",
-  def = function(x, subsetName, parentColLinkData)
-  {
+  def = function(x, subsetName, parentColLinkData = TRUE) {
     standardGeneric("subsetColLinks")
-  }
+  },
+  signature = "x"
 )
 
-#' @title Accessor method for spatialCoords from subsets in ExperimentSubset objects
-#' @description Get \code{spatialCoords} from a subset.
+#' @title Get or set the rowTree of subsets in ExperimentSubset objects
+#' @description Get the row tree of a subset: its own, if it stores one;
+#'   otherwise that of the nearest subset it was made from that stores one;
+#'   otherwise the main object's. TreeSummarizedExperiment's
+#'   \code{rowTree} takes no \code{subsetName}, so subsets use
+#'   \code{subsetRowTree}.
+#'
+#'   \code{subsetRowTree<-} stores a tree of the subset's own, linking each
+#'   row to the node whose label is the row's name in the subset, without
+#'   changing the main object or other subsets. Subsets made from it use
+#'   the tree too, unless they store their own. \code{NULL} removes the
+#'   subset's own tree. \code{setSubsetExperiment} also stores a row tree
+#'   that a tool changed, but not the removal of one, as a subset always
+#'   uses its own tree, a parent's or the main object's. A subset's own
+#'   tree is its only row tree, so get it with \code{whichTree = 1}.
+#'   \code{rbind} and \code{cbind} keep subsets' own trees;
+#'   \code{combineCols} and \code{combineRows} return classes without
+#'   trees (see \link{ExperimentSubset-combine}).
+#' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
+#' @param subsetName \code{character(1)} Name of the subset to get the tree
+#'   of, or to store it in.
+#' @param whichTree The name or position of the tree to get, as in
+#'   \code{rowTree}. Default \code{1}.
+#' @param value A \code{phylo} tree whose node labels include every rowname
+#'   of the subset, or \code{NULL}.
+#' @return For \code{subsetRowTree}, a \code{phylo} tree, or \code{NULL} if
+#'   there is none. For \code{subsetRowTree<-}, the input object with the
+#'   subset's tree stored.
+#' @rdname subsetRowTree
+#' @importMethodsFrom TreeSummarizedExperiment rowTree rowTree<-
+#' @export
+#' @examples
+#' # a small TreeSummarizedExperiment with a tree on its rows
+#' data("tinyTree", package = "TreeSummarizedExperiment")
+#' counts <- matrix(1:100, nrow = 10)
+#' rownames(counts) <- tinyTree$tip.label
+#' tse <- TreeSummarizedExperiment(assays = list(counts = counts),
+#'                                 rowTree = tinyTree)
+#' es <- ExperimentSubset(tse)
+#' es <- createSubset(es, "subset1", rows = 1:5)
+#' # the subset uses the main object's tree
+#' subsetRowTree(es, subsetName = "subset1")
+#' # store a tree with the same labels on other tips
+#' ownTree <- tinyTree
+#' ownTree$tip.label <- rev(tinyTree$tip.label)
+#' subsetRowTree(es, subsetName = "subset1") <- ownTree
+#' subsetRowLinks(es, subsetName = "subset1")
+#' # the main object's links are unchanged
+#' rowLinks(es)[1:5, ]
+setGeneric(
+  name = "subsetRowTree",
+  def = function(x, subsetName, whichTree = 1) {
+    standardGeneric("subsetRowTree")
+  },
+  signature = "x"
+)
+
+#' @rdname subsetRowTree
+#' @export
+setGeneric(
+  name = "subsetRowTree<-",
+  def = function(x, subsetName, value) {
+    standardGeneric("subsetRowTree<-")
+  },
+  signature = "x"
+)
+
+#' @title Get or set the colTree of subsets in ExperimentSubset objects
+#' @description Get the column tree of a subset: its own, if it stores one;
+#'   otherwise that of the nearest subset it was made from that stores one;
+#'   otherwise the main object's. TreeSummarizedExperiment's
+#'   \code{colTree} takes no \code{subsetName}, so subsets use
+#'   \code{subsetColTree}.
+#'
+#'   \code{subsetColTree<-} stores a tree of the subset's own, linking each
+#'   column to the node whose label is the column's name in the subset,
+#'   without changing the main object or other subsets. Subsets made from
+#'   it use the tree too, unless they store their own. \code{NULL} removes
+#'   the subset's own tree. \code{setSubsetExperiment} also stores a column
+#'   tree that a tool changed, but not the removal of one, as a subset
+#'   always uses its own tree, a parent's or the main object's. A subset's
+#'   own tree is its only column tree, so get it with \code{whichTree = 1}.
+#'   \code{rbind} and \code{cbind} keep subsets' own trees;
+#'   \code{combineCols} and \code{combineRows} return classes without
+#'   trees (see \link{ExperimentSubset-combine}).
+#' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
+#' @param subsetName \code{character(1)} Name of the subset to get the tree
+#'   of, or to store it in.
+#' @param whichTree The name or position of the tree to get, as in
+#'   \code{colTree}. Default \code{1}.
+#' @param value A \code{phylo} tree whose node labels include every column
+#'   name of the subset, or \code{NULL}.
+#' @return For \code{subsetColTree}, a \code{phylo} tree, or \code{NULL} if
+#'   there is none. For \code{subsetColTree<-}, the input object with the
+#'   subset's tree stored.
+#' @rdname subsetColTree
+#' @importMethodsFrom TreeSummarizedExperiment colTree colTree<-
+#' @export
+#' @examples
+#' # a small TreeSummarizedExperiment with a tree on its columns
+#' data("tinyTree", package = "TreeSummarizedExperiment")
+#' counts <- matrix(1:100, nrow = 10)
+#' colnames(counts) <- tinyTree$tip.label
+#' tse <- TreeSummarizedExperiment(assays = list(counts = counts),
+#'                                 colTree = tinyTree)
+#' es <- ExperimentSubset(tse)
+#' es <- createSubset(es, "subset1", cols = 1:5)
+#' # store a tree with the same labels on other tips
+#' ownTree <- tinyTree
+#' ownTree$tip.label <- rev(tinyTree$tip.label)
+#' subsetColTree(es, subsetName = "subset1") <- ownTree
+#' subsetColTree(es, subsetName = "subset1")
+#' subsetColLinks(es, subsetName = "subset1")
+setGeneric(
+  name = "subsetColTree",
+  def = function(x, subsetName, whichTree = 1) {
+    standardGeneric("subsetColTree")
+  },
+  signature = "x"
+)
+
+#' @rdname subsetColTree
+#' @export
+setGeneric(
+  name = "subsetColTree<-",
+  def = function(x, subsetName, value) {
+    standardGeneric("subsetColTree<-")
+  },
+  signature = "x"
+)
+
+#' @title Get or set spatialCoords of subsets in ExperimentSubset objects
+#' @description Get \code{spatialCoords} from a subset, with
+#'   \code{subsetSpatialCoords(x, subsetName)} or
+#'   \code{spatialCoords(x, subsetName = )}. Without \code{subsetName},
+#'   \code{spatialCoords()} returns the main object's, as for
+#'   \code{SpatialExperiment}.
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} Name of the subset to get
-#'   \code{spatialCoords} from.
-#' @return The \code{spatialCoords} from input object.
+#'   \code{spatialCoords} from, or to store them in.
+#' @param ... For \code{spatialCoords()}: \describe{
+#'     \item{\code{subsetName}}{\code{character(1)} Name of the subset to
+#'       get \code{spatialCoords} from. Leave it out for the main object's.}
+#'   }
+#'   Without \code{subsetName}, all arguments are passed on to the
+#'   \code{SpatialExperiment} method.
+#' @return For \code{subsetSpatialCoords()} and \code{spatialCoords()}, the
+#'   \code{spatialCoords} the subset sees.
 #' @rdname subsetSpatialCoords
 #' @importMethodsFrom SpatialExperiment spatialCoords
 #' @export
+#' @examples
+#' # a small SpatialExperiment with six spots
+#' counts <- matrix(1:60, nrow = 10)
+#' coords <- cbind(x = 1:6, y = 6:1)
+#' spe <- SpatialExperiment(assays = list(counts = counts),
+#'                          spatialCoords = coords)
+#' es <- ExperimentSubset(spe)
+#' es <- createSubset(es, "subset1", cols = 2:4)
+#' subsetSpatialCoords(es, "subset1")
+#' # the same, through spatialCoords()
+#' spatialCoords(es, subsetName = "subset1")
 setGeneric(
   name = "subsetSpatialCoords",
-  def = function(x, subsetName)
-  {
+  def = function(x, subsetName) {
     standardGeneric("subsetSpatialCoords")
-  }
+  },
+  signature = "x"
 )
 
-#' @title Accessor method for spatialData from subsets in ExperimentSubset objects
-#' @description Get \code{spatialData} from a subset.
+#' @description \code{subsetSpatialCoords(x, subsetName) <- value} stores
+#'   a subset's own \code{spatialCoords}, for example
+#'   after a transformation, without changing the main object's. A subset
+#'   with its own coordinates returns them from
+#'   \code{subsetSpatialCoords()}, \code{spatialCoords(x, subsetName = )}
+#'   and \code{getSubsetExperiment()}, and subsets made from it see them,
+#'   cut to their spots. A subset without its own coordinates sees those of
+#'   the nearest subset it was made from that has them, or else the main
+#'   object's.
+#' @param value A numeric \code{matrix} with one row for each spot in the
+#'   subset and one or more columns. Its rownames must be \code{NULL} or
+#'   the subset's column names, in the same order. \code{NULL} removes the
+#'   subset's own coordinates, so it sees those of the subset it was made
+#'   from, or the main object's, again.
+#' @return For \code{subsetSpatialCoords<-}, the input object with the
+#'   subset's \code{spatialCoords} stored.
+#' @rdname subsetSpatialCoords
+#' @export
+#' @examples
+#' # a small SpatialExperiment with six spots
+#' counts <- matrix(1:60, nrow = 10)
+#' coords <- cbind(x = 1:6, y = 6:1)
+#' spe <- SpatialExperiment(assays = list(counts = counts),
+#'                          spatialCoords = coords)
+#' es <- ExperimentSubset(spe)
+#' es <- createSubset(es, "subset1", cols = 2:4)
+#' # store coordinates moved 100 to the right
+#' movedCoords <- subsetSpatialCoords(es, subsetName = "subset1")
+#' movedCoords[, "x"] <- movedCoords[, "x"] + 100
+#' subsetSpatialCoords(es, subsetName = "subset1") <- movedCoords
+#' subsetSpatialCoords(es, subsetName = "subset1")
+#' # the main object's coordinates are unchanged
+#' spatialCoords(es)
+setGeneric(
+  name = "subsetSpatialCoords<-",
+  def = function(x, subsetName, value) {
+    standardGeneric("subsetSpatialCoords<-")
+  },
+  signature = "x"
+)
+
+#' @title Accessor method for imgData of subsets in ExperimentSubset objects
+#' @description Get the images of a subset: the rows of the main object's
+#'   \code{imgData} whose \code{sample_id} is the sample of one or more of
+#'   the subset's spots. They are looked up from the main object each time,
+#'   so they are always current; subsets don't store images of their own.
+#' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
+#' @param subsetName \code{character(1)} Name of the subset to get
+#'   \code{imgData} from.
+#' @return A \code{DataFrame} of the subset's images, with the columns of
+#'   \code{imgData()}.
+#' @rdname subsetImgData
+#' @importMethodsFrom SpatialExperiment imgData
+#' @export
+#' @examples
+#' # a small SpatialExperiment with six spots in two samples, and an image
+#' # of each sample
+#' counts <- matrix(1:60, nrow = 10)
+#' coords <- cbind(x = 1:6, y = 6:1)
+#' sampleIds <- rep(c("A", "B"), each = 3)
+#' image <- SpatialImage(as.raster(matrix(c(0, 1, 1, 0), nrow = 2)))
+#' images <- DataFrame(sample_id = c("A", "B"), image_id = "lowres",
+#'                     data = I(list(image, image)), scaleFactor = 1)
+#' spe <- SpatialExperiment(assays = list(counts = counts),
+#'                          sample_id = sampleIds,
+#'                          spatialCoords = coords,
+#'                          imgData = images)
+#' es <- ExperimentSubset(spe)
+#' # a subset of spots from sample B only
+#' es <- createSubset(es, "sampleB", cols = 4:6)
+#' subsetImgData(es, subsetName = "sampleB")
+setGeneric(
+  name = "subsetImgData",
+  def = function(x, subsetName) {
+    standardGeneric("subsetImgData")
+  },
+  signature = "x"
+)
+
+#' @title Deprecated: spatialData of subsets in ExperimentSubset objects
+#' @description \code{subsetSpatialData()} and
+#'   \code{spatialData(x, subsetName =)} are deprecated, and
+#'   \code{subsetSpatialData<-} is defunct, because
+#'   \code{spatialData()} and \code{spatialData<-} are deprecated in
+#'   SpatialExperiment, which now keeps these columns in \code{colData}.
+#'   Use \code{subsetColData(x, subsetName)} to get them, which returns
+#'   all of the subset's colData columns, with
+#'   \code{parentColData = TRUE} to include the main object's, and
+#'   \code{colData(x, subsetName = "name")$column <- values} to add a
+#'   column to a subset. The getters will be defunct in the next
+#'   release.
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} Name of the subset to get
 #'   \code{spatialData} from.
 #' @param parentSpatialData \code{logical(1)} Logical value indicating if parent
 #'   spatialData should be combined or not. Default \code{FALSE}.
-#' @return The \code{spatialData} from input object.
+#' @param ... For \code{spatialData()}: \code{subsetName} and
+#'   \code{parentSpatialData}, as for \code{subsetSpatialData()}. Without
+#'   \code{subsetName}, all arguments are passed on to the
+#'   \code{SpatialExperiment} method.
+#' @return The \code{spatialData} from input object, with a deprecation
+#'   warning. The setter fails with an error.
+#' @seealso \code{\link{subsetColData}}
 #' @rdname subsetSpatialData
 #' @importMethodsFrom SpatialExperiment spatialData
 #' @export
 setGeneric(
   name = "subsetSpatialData",
-  def = function(x, subsetName, parentSpatialData)
-  {
+  def = function(x, subsetName, parentSpatialData) {
     standardGeneric("subsetSpatialData")
-  }
+  },
+  signature = "x"
 )
 
-#' @title Setter method for spatialData to subsets in ExperimentSubset objects
-#' @description Set \code{spatialData} to a subset.
+#' @title Defunct: set spatialData of subsets in ExperimentSubset objects
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} Name of the subset to set
 #'   \code{spatialData} to.
-#' @param value Input \code{data.frame} to store.
-#' @return Input object with \code{spatialData} stored.
+#' @param value Ignored: the setter is defunct.
 #' @rdname subsetSpatialData
 #' @importMethodsFrom SpatialExperiment spatialData
 #' @export
 setGeneric(
   name = "subsetSpatialData<-",
-  def = function(x, subsetName, value)
-  {
+  def = function(x, subsetName, value) {
     standardGeneric("subsetSpatialData<-")
   }
 )

@@ -5,3 +5,16 @@
 ^codecov\.yml$
 ^\.travis\.yml$
 ^\.github$
+^dev$
+^\.claude$
+^AGENTS\.md$
+^CLAUDE\.md$
+^Makefile$
+^\.lintr$
+^\.worktrees$
+^\.worktreeinclude$
+^LICENSE\.md$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^vignettes/articles$
