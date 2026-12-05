@@ -1539,10 +1539,9 @@ NULL
     changed <- names(old$owners)
     holders <- current$holders[[match(name, current$names)]]
     stored <- holders[length(holders)] == subsetName
-    # a whole altExp the subset stores stays whole, as does one with
-    # assays without names, which .mergesInto() treats as whole (#140)
-    whole <- stored && (isFALSE(.isPiece(internal, name))
-                        || .hasUnnamedAssays(.storedAltExp(internal, name)))
+    # a whole altExp the subset stores stays whole
+    whole <- stored && .storedWhole(.storedAltExp(internal, name),
+                                    .isPiece(internal, name))
     own <- NULL
     if (!whole && .sameAltExpShape(old$altExp, new))
       own <- .changedAssays(old$altExp, new, name, kept)
@@ -1976,12 +1975,17 @@ NULL
 
 # TRUE if part, stored as role (from .isPiece()), adds to view, the altExp
 # built so far: a piece, or, when nothing is recorded, a part of the same
-# class, rows and rownames. A part with an assay without a name, only in
-# an object saved before every assay needed one (#124), replaces view, as
-# its assays can't be merged by name (#140).
+# class, rows and rownames
 .mergesInto <- function(view, part, role) {
-  !is.null(view) && !isFALSE(role) && !.hasUnnamedAssays(part) &&
-    .sameAltExpShape(view, part)
+  !is.null(view) && .sameAltExpShape(view, part) && !.storedWhole(part, role)
+}
+
+# TRUE if part, stored as role (from .isPiece()), replaces the altExp
+# built so far whatever its shape: recorded as whole, or with an assay
+# without a name, only in an object saved before every assay needed one
+# (#124), as its assays can't be merged by name (#140)
+.storedWhole <- function(part, role) {
+  isFALSE(role) || .hasUnnamedAssays(part)
 }
 
 # The stored altExp whose class, rows and rownames give the shape of the

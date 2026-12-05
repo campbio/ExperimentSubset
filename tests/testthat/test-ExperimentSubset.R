@@ -6943,6 +6943,11 @@ test_that("A stored altExp whose assays all lack names reads whole (#140)", {
   adt <- altExp(es, "ADT", subsetName = "s")
   expect_null(assayNames(adt))
   expect_equal(assay(adt, 1, withDimnames = FALSE), adtCounts[, 3:14] * 2)
+  # storing another altExp leaves it as it was
+  hto <- SingleCellExperiment(list(counts = adtCounts[1:2, 3:14]))
+  rownames(hto) <- c("h1", "h2")
+  altExp(es, "HTO", subsetName = "s") <- hto
+  expect_equal(altExp(es, "ADT", subsetName = "s"), adt)
 })
 
 test_that("A whole stored altExp with an unnamed assay stays (#140)", {
