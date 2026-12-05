@@ -1411,11 +1411,11 @@ NULL
 
 # The altExp called name as subsetName sees it, built from the parts
 # stored in holders (from .altExpHolders()), top first, each cut to the
-# subset's columns. A piece (see .isPiece()) adds its assays, each hiding
-# one of the same name, and replaces rowData, colData, metadata and
-# reducedDims that it has; a whole altExp replaces the altExp. Returns the
-# altExp and, named by assay, where each assay with a name is stored
-# (.partOwners()).
+# subset's columns. A piece (see .isPiece() and .mergesInto()) adds its
+# assays, each hiding one of the same name, and replaces rowData, colData,
+# metadata and reducedDims that it has; a whole altExp replaces the
+# altExp. Returns the altExp and, named by assay, where each assay with a
+# name is stored (.partOwners()).
 .subsetAltExpView <- function(x, subsetName, name, holders) {
   internal <- .internalAssay(.subsets(x)[[subsetName]])
   view <- NULL
@@ -1540,9 +1540,10 @@ NULL
     holders <- current$holders[[match(name, current$names)]]
     stored <- holders[length(holders)] == subsetName
     # a whole altExp the subset stores stays whole
+    whole <- stored && .storedWhole(.storedAltExp(internal, name),
+                                    .isPiece(internal, name))
     own <- NULL
-    if (!(stored && isFALSE(.isPiece(internal, name)))
-        && .sameAltExpShape(old$altExp, new))
+    if (!whole && .sameAltExpShape(old$altExp, new))
       own <- .changedAssays(old$altExp, new, name, kept)
     if (is.null(own)) {
       parts[[i]] <- new
@@ -1976,7 +1977,15 @@ NULL
 # built so far: a piece, or, when nothing is recorded, a part of the same
 # class, rows and rownames
 .mergesInto <- function(view, part, role) {
-  !is.null(view) && !isFALSE(role) && .sameAltExpShape(view, part)
+  !is.null(view) && .sameAltExpShape(view, part) && !.storedWhole(part, role)
+}
+
+# TRUE if part, stored as role (from .isPiece()), replaces the altExp
+# built so far whatever its shape: recorded as whole, or with an assay
+# without a name, only in an object saved before every assay needed one
+# (#124), as its assays can't be merged by name (#140)
+.storedWhole <- function(part, role) {
+  isFALSE(role) || .hasUnnamedAssays(part)
 }
 
 # The stored altExp whose class, rows and rownames give the shape of the

@@ -6836,3 +6836,134 @@ test_that("dependents = \"keep\" stores whole for \"\" against NA (#135)", {
   expect_identical(assayNames(altExp(kept, "ADT", subsetName = "t"))[2],
                    NA_character_)
 })
+
+# An object with an altExp "ADT" of 4 proteins and a subset "s" of cells
+# 3 to 14 that stores value as its ADT, as saved before every assay needed
+# a name (#124), with pieces recorded as given (none by default, as
+# before pieces were recorded)
+makeSavedAdtPart <- function(value, pieces = NULL) {
+  counts <- matrix(as.numeric(1:200), nrow = 10,
+                   dimnames = list(paste0("g", 1:10), paste0("c", 1:20)))
+  adtCounts <- matrix(as.numeric(1:80), nrow = 4,
+                      dimnames = list(paste0("p", 1:4), colnames(counts)))
+  es <- ExperimentSubset(SingleCellExperiment(list(counts = counts)))
+  altExp(es, "ADT") <- SingleCellExperiment(list(counts = adtCounts))
+  es <- createSubset(es, "s", cols = 3:14)
+  subsets <- ExperimentSubset:::.subsets(es)
+  internal <- ExperimentSubset:::.internalAssay(subsets[["s"]])
+  internal <- setSavedAltExp(internal, "ADT", value)
+  internal <- ExperimentSubset:::.setPieces(internal, pieces)
+  ExperimentSubset:::.internalAssay(subsets[["s"]]) <- internal
+  ExperimentSubset:::`.subsets<-`(es, subsets)
+}
+
+# An ADT of cells 3 to 14 with counts, clr and an assay called unnamed
+savedAdtPart <- function(unnamed) {
+  adtCounts <- matrix(as.numeric(1:80), nrow = 4,
+                      dimnames = list(paste0("p", 1:4), paste0("c", 1:20)))
+  part <- SingleCellExperiment(list(counts = adtCounts[, 3:14],
+                                    clr = log1p(adtCounts[, 3:14]),
+                                    double = adtCounts[, 3:14] * 2))
+  assayNames(part)[3] <- unnamed
+  part
+}
+
+test_that("A stored altExp with an unnamed assay reads whole (#140)", {
+  for (unnamed in list("", NA_character_)) {
+    part <- savedAdtPart(unnamed)
+    es <- makeSavedAdtPart(part)
+    es <- createSubset(es, "t", cols = 1:5, parentAssay = "s")
+
+    # s sees what it stores, as when it was saved
+    expect_no_error(adt <- altExp(es, "ADT", subsetName = "s"))
+    expect_identical(assayNames(adt), c("counts", "clr", unnamed),
+                     info = unnamed)
+    expect_equal(unname(as.list(assays(adt, withDimnames = FALSE))),
+                 unname(as.list(assays(part, withDimnames = FALSE))),
+                 info = unnamed)
+    expect_equal(colnames(adt), paste0("c", 3:14), info = unnamed)
+    expect_equal(altExps(es, subsetName = "s")[["ADT"]], adt, info = unnamed)
+    expect_equal(altExp(getSubsetExperiment(es, "s"), "ADT"), adt,
+                 info = unnamed)
+    # t, made from s, sees s's ADT, cut to its cells
+    expect_equal(altExp(es, "ADT", subsetName = "t"), adt[, 1:5],
+                 info = unnamed)
+  }
+})
+
+test_that("A recorded piece with an unnamed assay reads whole (#140)", {
+  for (unnamed in list("", NA_character_)) {
+    # a piece of clr and the unnamed assay
+    part <- SingleCellExperiment(assays(savedAdtPart(unnamed))[2:3])
+    es <- makeSavedAdtPart(part, pieces = "ADT")
+    expect_no_error(adt <- altExp(es, "ADT", subsetName = "s"))
+    expect_identical(assayNames(adt), c("clr", unnamed), info = unnamed)
+    expect_equal(unname(as.list(assays(adt, withDimnames = FALSE))),
+                 unname(as.list(assays(part, withDimnames = FALSE))),
+                 info = unnamed)
+  }
+})
+
+test_that("Storing altExps keeps one with an unnamed assay whole (#140)", {
+  for (unnamed in list("", NA_character_)) {
+    part <- savedAdtPart(unnamed)
+    es <- makeSavedAdtPart(part)
+    expect_no_error(adt <- altExp(es, "ADT", subsetName = "s"))
+
+    # storing another altExp leaves ADT as it was, recorded whole
+    hto <- SingleCellExperiment(list(counts = assay(adt, "counts")[1:2, ]))
+    rownames(hto) <- c("h1", "h2")
+    altExp(es, "HTO", subsetName = "s") <- hto
+    expect_equal(altExp(es, "ADT", subsetName = "s"), adt, info = unnamed)
+    expect_equal(altExp(es, "HTO", subsetName = "s"), hto, info = unnamed)
+    internal <- ExperimentSubset:::.internalAssay(
+      ExperimentSubset:::.subsets(es)[["s"]]
+    )
+    expect_false(ExperimentSubset:::.isPiece(internal, "ADT"), info = unnamed)
+
+    # once named and stored again, it stays whole: s doesn't see an assay
+    # added to the main ADT
+    assayNames(adt)[3] <- "double"
+    altExp(es, "ADT", subsetName = "s") <- adt
+    expect_equal(altExp(es, "ADT", subsetName = "s"), adt, info = unnamed)
+    main <- altExp(es, "ADT")
+    assay(main, "other") <- assay(main, "counts") + 1
+    altExp(es, "ADT") <- main
+    expect_identical(assayNames(altExp(es, "ADT", subsetName = "s")),
+                     c("counts", "clr", "double"), info = unnamed)
+  }
+})
+
+test_that("A stored altExp whose assays all lack names reads whole (#140)", {
+  adtCounts <- matrix(as.numeric(1:80), nrow = 4,
+                      dimnames = list(paste0("p", 1:4), paste0("c", 1:20)))
+  part <- SingleCellExperiment(list(adtCounts[, 3:14] * 2))
+  es <- makeSavedAdtPart(part)
+  # s sees its own unnamed assay, not the main ADT's counts
+  adt <- altExp(es, "ADT", subsetName = "s")
+  expect_null(assayNames(adt))
+  expect_equal(assay(adt, 1, withDimnames = FALSE), adtCounts[, 3:14] * 2)
+  # storing another altExp leaves it as it was
+  hto <- SingleCellExperiment(list(counts = adtCounts[1:2, 3:14]))
+  rownames(hto) <- c("h1", "h2")
+  altExp(es, "HTO", subsetName = "s") <- hto
+  expect_equal(altExp(es, "ADT", subsetName = "s"), adt)
+})
+
+test_that("A whole stored altExp with an unnamed assay stays (#140)", {
+  for (unnamed in list("", NA_character_)) {
+    es <- makeSavedAdtPart(savedAdtPart(unnamed))
+    expect_no_error(adt <- altExp(es, "ADT", subsetName = "s"))
+    # the main ADT gets another protein: s's ADT doesn't add to it, so it
+    # isn't dropped
+    main <- SingleCellExperiment(list(
+      counts = matrix(1, 5, 20, dimnames = list(paste0("p", 1:5),
+                                                colnames(es)))
+    ))
+    expect_no_warning(altExp(es, "ADT") <- main)
+    expect_equal(altExp(es, "ADT", subsetName = "s"), adt, info = unnamed)
+    # nor when the main ADT is removed
+    expect_no_warning(altExp(es, "ADT") <- NULL)
+    expect_equal(altExp(es, "ADT", subsetName = "s"), adt, info = unnamed)
+  }
+})
