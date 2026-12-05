@@ -6933,3 +6933,32 @@ test_that("Storing altExps keeps one with an unnamed assay whole (#140)", {
                      c("counts", "clr", "double"), info = unnamed)
   }
 })
+
+test_that("A stored altExp whose assays all lack names reads whole (#140)", {
+  adtCounts <- matrix(as.numeric(1:80), nrow = 4,
+                      dimnames = list(paste0("p", 1:4), paste0("c", 1:20)))
+  part <- SingleCellExperiment(list(adtCounts[, 3:14] * 2))
+  es <- makeSavedAdtPart(part)
+  # s sees its own unnamed assay, not the main ADT's counts
+  adt <- altExp(es, "ADT", subsetName = "s")
+  expect_null(assayNames(adt))
+  expect_equal(assay(adt, 1, withDimnames = FALSE), adtCounts[, 3:14] * 2)
+})
+
+test_that("A whole stored altExp with an unnamed assay stays (#140)", {
+  for (unnamed in list("", NA_character_)) {
+    es <- makeSavedAdtPart(savedAdtPart(unnamed))
+    expect_no_error(adt <- altExp(es, "ADT", subsetName = "s"))
+    # the main ADT gets another protein: s's ADT doesn't add to it, so it
+    # isn't dropped
+    main <- SingleCellExperiment(list(
+      counts = matrix(1, 5, 20, dimnames = list(paste0("p", 1:5),
+                                                colnames(es)))
+    ))
+    expect_no_warning(altExp(es, "ADT") <- main)
+    expect_equal(altExp(es, "ADT", subsetName = "s"), adt, info = unnamed)
+    # nor when the main ADT is removed
+    expect_no_warning(altExp(es, "ADT") <- NULL)
+    expect_equal(altExp(es, "ADT", subsetName = "s"), adt, info = unnamed)
+  }
+})

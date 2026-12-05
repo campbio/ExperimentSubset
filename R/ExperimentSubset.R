@@ -1414,9 +1414,8 @@ NULL
 # subset's columns. A piece (see .isPiece() and .mergesInto()) adds its
 # assays, each hiding one of the same name, and replaces rowData, colData,
 # metadata and reducedDims that it has; a whole altExp replaces the
-# altExp. Returns the
-# altExp and, named by assay, where each assay with a name is stored
-# (.partOwners()).
+# altExp. Returns the altExp and, named by assay, where each assay with a
+# name is stored (.partOwners()).
 .subsetAltExpView <- function(x, subsetName, name, holders) {
   internal <- .internalAssay(.subsets(x)[[subsetName]])
   view <- NULL
