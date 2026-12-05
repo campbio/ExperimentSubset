@@ -1411,9 +1411,10 @@ NULL
 
 # The altExp called name as subsetName sees it, built from the parts
 # stored in holders (from .altExpHolders()), top first, each cut to the
-# subset's columns. A piece (see .isPiece()) adds its assays, each hiding
-# one of the same name, and replaces rowData, colData, metadata and
-# reducedDims that it has; a whole altExp replaces the altExp. Returns the
+# subset's columns. A piece (see .isPiece() and .mergesInto()) adds its
+# assays, each hiding one of the same name, and replaces rowData, colData,
+# metadata and reducedDims that it has; a whole altExp replaces the
+# altExp. Returns the
 # altExp and, named by assay, where each assay with a name is stored
 # (.partOwners()).
 .subsetAltExpView <- function(x, subsetName, name, holders) {
@@ -1539,10 +1540,12 @@ NULL
     changed <- names(old$owners)
     holders <- current$holders[[match(name, current$names)]]
     stored <- holders[length(holders)] == subsetName
-    # a whole altExp the subset stores stays whole
+    # a whole altExp the subset stores stays whole, as does one with
+    # assays without names, which .mergesInto() treats as whole (#140)
+    whole <- stored && (isFALSE(.isPiece(internal, name))
+                        || .hasUnnamedAssays(.storedAltExp(internal, name)))
     own <- NULL
-    if (!(stored && isFALSE(.isPiece(internal, name)))
-        && .sameAltExpShape(old$altExp, new))
+    if (!whole && .sameAltExpShape(old$altExp, new))
       own <- .changedAssays(old$altExp, new, name, kept)
     if (is.null(own)) {
       parts[[i]] <- new
@@ -1974,9 +1977,12 @@ NULL
 
 # TRUE if part, stored as role (from .isPiece()), adds to view, the altExp
 # built so far: a piece, or, when nothing is recorded, a part of the same
-# class, rows and rownames
+# class, rows and rownames. A part with an assay without a name, only in
+# an object saved before every assay needed one (#124), replaces view, as
+# its assays can't be merged by name (#140).
 .mergesInto <- function(view, part, role) {
-  !is.null(view) && !isFALSE(role) && .sameAltExpShape(view, part)
+  !is.null(view) && !isFALSE(role) && !.hasUnnamedAssays(part) &&
+    .sameAltExpShape(view, part)
 }
 
 # The stored altExp whose class, rows and rownames give the shape of the
