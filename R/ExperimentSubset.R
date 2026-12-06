@@ -3703,7 +3703,7 @@ NULL
 # are defunct in step with SpatialExperiment's spatialData(), deprecated
 # there (#34, #71). They fail before checking subsetName, as the setter
 # does.
-.subsetSpatialData <- function(x, subsetName, parentSpatialData) {
+.subsetSpatialData <- function() {
   msg <- paste0(
     "subsetSpatialData() and spatialData(x, subsetName =) are defunct, ",
     "as spatialData() is deprecated in SpatialExperiment, which keeps ",
@@ -3722,7 +3722,7 @@ NULL
   arglist <- list(...)
   if (!"subsetName" %in% names(arglist))
     return(callNextMethod(x, ...))
-  .subsetSpatialData(x, arglist[["subsetName"]])
+  .subsetSpatialData()
 }
 
 # Defunct without a deprecation release: it failed for every value, since
