@@ -1529,9 +1529,15 @@ test_that("Subset spatialData getters and setter are defunct", {
   # before any check of subsetName, as for the setter
   for (bad in list("s9", NULL, NA, 1, c("s1", "s1"))) {
     info <- deparse(bad)
-    expect_error(subsetSpatialData(es, bad), "defunct", info = info)
-    expect_error(spatialData(es, subsetName = bad), "defunct",
-                 info = info)
+    expect_warning(
+      expect_error(subsetSpatialData(es, bad), "defunct", info = info),
+      NA
+    )
+    expect_warning(
+      expect_error(spatialData(es, subsetName = bad), "defunct",
+                   info = info),
+      NA
+    )
   }
   # the main object's spatialData is SpatialExperiment's, with no warning
   expect_warning(region <- suppressMessages(spatialData(es))$region, NA)
@@ -2098,7 +2104,7 @@ test_that("altExps and reducedDims of a subset pass arguments on", {
   expect_equal(rownames(storedPcas$PCA), paste0("other", 1:4))
 })
 
-test_that("Subset getters use renamed and repeated names", {
+test_that("Subset getters use renamed names", {
   data("tinyTree", package = "TreeSummarizedExperiment",
        envir = environment())
   counts <- matrix(as.numeric(seq_len(60)), nrow = 10,
