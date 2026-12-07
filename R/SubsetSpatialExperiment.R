@@ -43,7 +43,7 @@ setMethod(
   f = "subsetSpatialData",
   signature = signature(x = "SubsetSpatialExperiment"),
   definition = function(x, subsetName, parentSpatialData) {
-    .subsetSpatialData(x, subsetName, parentSpatialData)
+    .subsetSpatialData()
   }
 )
 

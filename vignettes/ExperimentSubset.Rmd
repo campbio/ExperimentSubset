@@ -616,7 +616,7 @@ subsetSummary(es)
 43. `subsetSpatialCoords`
 44. `subsetSpatialCoords<-`
 45. `subsetImgData`
-46. `subsetSpatialData` (deprecated; use `subsetColData`)
+46. `subsetSpatialData` (defunct; use `subsetColData`)
 47. `subsetSpatialData<-` (defunct; use `colData` with `subsetName`)
 48. `subsetRowLinks`
 49. `subsetColLinks`
@@ -625,7 +625,7 @@ subsetSummary(es)
 52. `subsetColTree`
 53. `subsetColTree<-`
 54. `spatialCoords`
-55. `spatialData` (deprecated with `subsetName`; use `subsetColData`)
+55. `spatialData` (defunct with `subsetName`; use `subsetColData`)
 56. `spatialData<-`
 57. `rowLinks`
 58. `colLinks`

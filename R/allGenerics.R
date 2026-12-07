@@ -1136,29 +1136,24 @@ setGeneric(
   signature = "x"
 )
 
-#' @title Deprecated: spatialData of subsets in ExperimentSubset objects
-#' @description \code{subsetSpatialData()} and
-#'   \code{spatialData(x, subsetName =)} are deprecated, and
-#'   \code{subsetSpatialData<-} is defunct, because
-#'   \code{spatialData()} and \code{spatialData<-} are deprecated in
-#'   SpatialExperiment, which now keeps these columns in \code{colData}.
-#'   Use \code{subsetColData(x, subsetName)} to get them, which returns
-#'   all of the subset's colData columns, with
+#' @title Defunct: spatialData of subsets in ExperimentSubset objects
+#' @description \code{subsetSpatialData()},
+#'   \code{spatialData(x, subsetName =)} and \code{subsetSpatialData<-}
+#'   are defunct, because \code{spatialData()} and \code{spatialData<-}
+#'   are deprecated in SpatialExperiment, which now keeps these columns in
+#'   \code{colData}. Use \code{subsetColData(x, subsetName)} to get them,
+#'   which returns all of the subset's colData columns, with
 #'   \code{parentColData = TRUE} to include the main object's, and
 #'   \code{colData(x, subsetName = "name")$column <- values} to add a
-#'   column to a subset. The getters will be defunct in the next
-#'   release.
+#'   column to a subset. \code{spatialData(x)} without \code{subsetName}
+#'   is SpatialExperiment's method, unchanged.
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
-#' @param subsetName \code{character(1)} Name of the subset to get
-#'   \code{spatialData} from.
-#' @param parentSpatialData \code{logical(1)} Logical value indicating if parent
-#'   spatialData should be combined or not. Default \code{FALSE}.
-#' @param ... For \code{spatialData()}: \code{subsetName} and
-#'   \code{parentSpatialData}, as for \code{subsetSpatialData()}. Without
-#'   \code{subsetName}, all arguments are passed on to the
-#'   \code{SpatialExperiment} method.
-#' @return The \code{spatialData} from input object, with a deprecation
-#'   warning. The setter fails with an error.
+#' @param subsetName Ignored: these are defunct.
+#' @param parentSpatialData Ignored: the getters are defunct.
+#' @param ... For \code{spatialData()}: with \code{subsetName}, ignored, as
+#'   the method is defunct. Without \code{subsetName}, all arguments are
+#'   passed on to the \code{SpatialExperiment} method.
+#' @return None: these fail with an error.
 #' @seealso \code{\link{subsetColData}}
 #' @rdname subsetSpatialData
 #' @importMethodsFrom SpatialExperiment spatialData
@@ -1172,9 +1167,6 @@ setGeneric(
 )
 
 #' @title Defunct: set spatialData of subsets in ExperimentSubset objects
-#' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
-#' @param subsetName \code{character(1)} Name of the subset to set
-#'   \code{spatialData} to.
 #' @param value Ignored: the setter is defunct.
 #' @rdname subsetSpatialData
 #' @importMethodsFrom SpatialExperiment spatialData

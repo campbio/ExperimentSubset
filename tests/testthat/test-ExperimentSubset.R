@@ -1497,7 +1497,7 @@ test_that("setSubsetExperiment keeps following a main object's two trees", {
   expect_null(subsetRowLinks(es, "s2", parentRowLinkData = FALSE))
 })
 
-test_that("Subset spatialData is deprecated, its setter defunct", {
+test_that("Subset spatialData getters and setter are defunct", {
   counts <- matrix(as.numeric(seq_len(60)), nrow = 10,
                    dimnames = list(paste0("gene", 1:10),
                                    paste0("spot", 1:6)))
@@ -1509,33 +1509,39 @@ test_that("Subset spatialData is deprecated, its setter defunct", {
   es <- ExperimentSubset(spe)
   es <- createSubset(es, "s1", cols = 2:5)
 
-  # the getters warn, then return the main object's columns as before
+  # the getters fail, pointing to subsetColData(), with no warning (#71)
   expect_warning(
-    s1Data <- suppressMessages(
-      subsetSpatialData(es, "s1", parentSpatialData = TRUE)
+    expect_error(
+      subsetSpatialData(es, "s1", parentSpatialData = TRUE),
+      "defunct.*subsetColData"
     ),
-    "deprecated"
+    NA
   )
-  expect_equal(s1Data$region, letters[2:5])
   expect_warning(
-    s1Data <- suppressMessages(
-      spatialData(es, subsetName = "s1", parentSpatialData = TRUE)
+    expect_error(
+      spatialData(es, subsetName = "s1", parentSpatialData = TRUE),
+      "defunct.*subsetColData"
     ),
-    "deprecated"
+    NA
   )
-  expect_equal(s1Data$region, letters[2:5])
+  expect_error(subsetSpatialData(es, "s1"), "defunct")
+  expect_error(spatialData(es, subsetName = "s1"), "defunct")
+  # before any check of subsetName, as for the setter
+  for (bad in list("s9", NULL, NA, 1, c("s1", "s1"))) {
+    info <- deparse(bad)
+    expect_warning(
+      expect_error(subsetSpatialData(es, bad), "defunct", info = info),
+      NA
+    )
+    expect_warning(
+      expect_error(spatialData(es, subsetName = bad), "defunct",
+                   info = info),
+      NA
+    )
+  }
   # the main object's spatialData is SpatialExperiment's, with no warning
-  expect_warning(suppressMessages(spatialData(es)), NA)
-  # one warning, without SpatialExperiment's own notes as well
-  expect_message(
-    suppressWarnings(subsetSpatialData(es, "s1", parentSpatialData = TRUE)),
-    NA
-  )
-  # a missing subset is an error, before any deprecation warning
-  expect_warning(
-    expect_error(subsetSpatialData(es, "s9"), "does not exist"),
-    NA
-  )
+  expect_warning(region <- suppressMessages(spatialData(es))$region, NA)
+  expect_equal(region, letters[1:6])
 
   # the setter fails clearly, for both kinds of data frame
   expect_error(
@@ -1752,7 +1758,7 @@ test_that("reducedDims and their names check the subset name", {
   }
 })
 
-test_that("Links and spatialData of a subset keep its names", {
+test_that("Links of a subset keep its names", {
   data("tinyTree", package = "TreeSummarizedExperiment",
        envir = environment())
   counts <- matrix(as.numeric(seq_len(60)), nrow = 10,
@@ -1765,19 +1771,6 @@ test_that("Links and spatialData of a subset keep its names", {
   links <- subsetRowLinks(es, "s1", parentRowLinkData = TRUE)
   expect_equal(rownames(links), tinyTree$tip.label[2:5])
   expect_null(subsetColLinks(es, "s1", parentColLinkData = TRUE))
-
-  spots <- paste0("spot", 1:6)
-  spe <- SpatialExperiment(assays = list(counts = counts[, 1:6]),
-                           spatialCoords = cbind(x = 1:6, y = 1:6))
-  colnames(spe) <- spots
-  es <- ExperimentSubset(spe)
-  es <- createSubset(es, "s1", cols = 2:4)
-  # subsetSpatialData() is deprecated (#34)
-  expect_warning(
-    s1Data <- subsetSpatialData(es, "s1", parentSpatialData = FALSE),
-    "deprecated"
-  )
-  expect_equal(rownames(s1Data), spots[2:4])
 })
 
 test_that("withDimnames, withColData and use.names reach SCE", {
@@ -2111,7 +2104,7 @@ test_that("altExps and reducedDims of a subset pass arguments on", {
   expect_equal(rownames(storedPcas$PCA), paste0("other", 1:4))
 })
 
-test_that("Subset getters use renamed and repeated names", {
+test_that("Subset getters use renamed names", {
   data("tinyTree", package = "TreeSummarizedExperiment",
        envir = environment())
   counts <- matrix(as.numeric(seq_len(60)), nrow = 10,
@@ -2123,23 +2116,6 @@ test_that("Subset getters use renamed and repeated names", {
   subsetRownames(es, "s1") <- paste0("g", 1:4)
   links <- subsetRowLinks(es, "s1", parentRowLinkData = TRUE)
   expect_equal(rownames(links), paste0("g", 1:4))
-
-  # spot barcodes repeat across the two samples
-  barcodes <- rep(paste0("b", 1:3), 2)
-  spe <- SpatialExperiment(assays = list(counts = counts[, 1:6]),
-                           sample_id = rep(c("A", "B"), each = 3),
-                           spatialCoords = cbind(x = 1:6, y = 1:6))
-  colnames(spe) <- barcodes
-  es <- ExperimentSubset(spe)
-  es <- createSubset(es, "s1", cols = c(1, 2, 4, 5))
-  # subsetSpatialData() is deprecated (#34)
-  expect_warning(s1Data <- subsetSpatialData(es, "s1", FALSE),
-                 "deprecated")
-  expect_equal(rownames(s1Data), c("b1", "b2", "b1", "b2"))
-  subsetColnames(es, "s1") <- paste0("spot", 1:4)
-  expect_warning(s1Data <- subsetSpatialData(es, "s1", TRUE),
-                 "deprecated")
-  expect_equal(rownames(s1Data), paste0("spot", 1:4))
 })
 
 test_that("subsetParent lists each parent up to the main assay", {
@@ -3600,8 +3576,6 @@ test_that("A subsetName that isn't one string gives a clear error", {
                  msg, info = info)
     expect_error(spatialCoords(es, subsetName = bad), msg,
                  info = info)
-    expect_error(spatialData(es, subsetName = bad), msg,
-                 info = info)
   }
   # NULL is subsetAssayNames()'s default, which lists every subset
   expect_true(all(c("s1", "s2") %in%
@@ -3623,9 +3597,6 @@ test_that("A subsetName that isn't one string gives a clear error", {
                  msg, info = info)
     expect_error(subsetRowData(es, bad) <- DataFrame(),
                  msg, info = info)
-    expect_error(
-      suppressWarnings(subsetSpatialData(es, bad)), msg, info = info
-    )
     expect_error(subsetColnames(es, bad), msg, info = info)
     expect_error(subsetColnames(es, bad) <- letters[1:3],
                  msg, info = info)
@@ -5402,14 +5373,6 @@ test_that("An altExp subset whose parent assay goes is kept or protected", {
 })
 
 test_that("Spec review fixes for altExp subsets (#92)", {
-  # the deprecated subsetSpatialData() reads the main object's at its cells
-  es <- makeAdtSpatial()
-  es <- createSubset(es, "adt", rows = 1:2, cols = 2:5, altExp = "ADT")
-  expect_warning(spatial <- subsetSpatialData(es, "adt",
-                                              parentSpatialData = TRUE),
-                 "deprecated")
-  expect_equal(nrow(spatial), 4)
-
   # a SpatialExperiment ADT: getSubsetExperiment() has the main object's
   # coordinates, and stores back unchanged
   speAdt <- makeAdtSpatial(adt = "spe")

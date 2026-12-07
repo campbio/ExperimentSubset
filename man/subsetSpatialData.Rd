@@ -6,7 +6,7 @@
 \alias{subsetSpatialData,SubsetSpatialExperiment-method}
 \alias{spatialData,SubsetSpatialExperiment-method}
 \alias{subsetSpatialData<-,SubsetSpatialExperiment-method}
-\title{Deprecated: spatialData of subsets in ExperimentSubset objects}
+\title{Defunct: spatialData of subsets in ExperimentSubset objects}
 \usage{
 subsetSpatialData(x, subsetName, parentSpatialData)
 
@@ -21,35 +21,30 @@ subsetSpatialData(x, subsetName) <- value
 \arguments{
 \item{x}{\code{ExperimentSubset} Input \code{ExperimentSubset} object.}
 
-\item{subsetName}{\code{character(1)} Name of the subset to set
-\code{spatialData} to.}
+\item{subsetName}{Ignored: these are defunct.}
 
-\item{parentSpatialData}{\code{logical(1)} Logical value indicating if parent
-spatialData should be combined or not. Default \code{FALSE}.}
+\item{parentSpatialData}{Ignored: the getters are defunct.}
 
 \item{value}{Ignored: the setter is defunct.}
 
-\item{...}{For \code{spatialData()}: \code{subsetName} and
-\code{parentSpatialData}, as for \code{subsetSpatialData()}. Without
-\code{subsetName}, all arguments are passed on to the
-\code{SpatialExperiment} method.}
+\item{...}{For \code{spatialData()}: with \code{subsetName}, ignored, as
+the method is defunct. Without \code{subsetName}, all arguments are
+passed on to the \code{SpatialExperiment} method.}
 }
 \value{
-The \code{spatialData} from input object, with a deprecation
-  warning. The setter fails with an error.
+None: these fail with an error.
 }
 \description{
-\code{subsetSpatialData()} and
-  \code{spatialData(x, subsetName =)} are deprecated, and
-  \code{subsetSpatialData<-} is defunct, because
-  \code{spatialData()} and \code{spatialData<-} are deprecated in
-  SpatialExperiment, which now keeps these columns in \code{colData}.
-  Use \code{subsetColData(x, subsetName)} to get them, which returns
-  all of the subset's colData columns, with
+\code{subsetSpatialData()},
+  \code{spatialData(x, subsetName =)} and \code{subsetSpatialData<-}
+  are defunct, because \code{spatialData()} and \code{spatialData<-}
+  are deprecated in SpatialExperiment, which now keeps these columns in
+  \code{colData}. Use \code{subsetColData(x, subsetName)} to get them,
+  which returns all of the subset's colData columns, with
   \code{parentColData = TRUE} to include the main object's, and
   \code{colData(x, subsetName = "name")$column <- values} to add a
-  column to a subset. The getters will be defunct in the next
-  release.
+  column to a subset. \code{spatialData(x)} without \code{subsetName}
+  is SpatialExperiment's method, unchanged.
 }
 \seealso{
 \code{\link{subsetColData}}

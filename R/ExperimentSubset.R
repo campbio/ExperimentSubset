@@ -3700,43 +3700,21 @@ NULL
 }
 
 # Used by both subsetSpatialData() and spatialData(x, subsetName =), which
-# are deprecated in step with SpatialExperiment's spatialData() (#34)
-.subsetSpatialData <- function(x, subsetName, parentSpatialData) {
-  .isSubset(x, subsetName)
+# are defunct in step with SpatialExperiment's spatialData(), deprecated
+# there (#34, #71). They fail before checking subsetName, as the setter
+# does.
+.subsetSpatialData <- function() {
   msg <- paste0(
-    "subsetSpatialData() and spatialData(x, subsetName =) are deprecated, ",
-    "as is spatialData() in SpatialExperiment, which keeps these columns ",
-    "in colData. Use subsetColData(x, subsetName) instead, which returns ",
-    "all of the subset's colData columns, with parentColData = TRUE to ",
-    "include the main object's.\nSee help(\"Deprecated\")"
+    "subsetSpatialData() and spatialData(x, subsetName =) are defunct, ",
+    "as spatialData() is deprecated in SpatialExperiment, which keeps ",
+    "these columns in colData. Use subsetColData(x, subsetName) instead, ",
+    "which returns all of the subset's colData columns, with ",
+    "parentColData = TRUE to include the main object's.\n",
+    "See help(\"Defunct\")"
   )
-  # through do.call() so BiocCheck, which flags any .Deprecated() call,
+  # through do.call() so BiocCheck, which flags any .Defunct() call,
   # stays clean (#34)
-  do.call(".Deprecated", list(msg = msg))
-  if (missing(parentSpatialData)
-      || is.null(parentSpatialData))
-    parentSpatialData <- FALSE
-  # a DataFrame, since spot names can repeat across samples
-  nSpots <- subsetDim(x, subsetName)[2]
-  out <- S4Vectors::DataFrame(row.names = as.character(seq_len(nSpots)))
-  if (parentSpatialData) {
-    rootCols <- .indicesIn(x, subsetName, .colIndices)
-    # SpatialExperiment's note repeats the warning above
-    out <- suppressMessages(spatialData(x))[rootCols, , drop = FALSE]
-  }
-  internal <- .internalAssay(.subsets(x)[[subsetName]])
-  # the internal object of a subset made from an altExp may not be a
-  # SpatialExperiment
-  if (methods::is(internal, "SpatialExperiment")) {
-    subsetSpatialData <- suppressMessages(spatialData(internal))
-    if (ncol(subsetSpatialData) > 0)
-      out <- cbind(out, subsetSpatialData)
-  }
-  # the subset's own column names, which subsetColnames<- may have changed
-  spots <- colnames(.internalAssay(.subsets(x)[[subsetName]]))
-  if (!is.null(spots))
-    rownames(out) <- spots
-  return(out)
+  do.call(".Defunct", list(msg = msg))
 }
 
 #' @importMethodsFrom SpatialExperiment spatialData
@@ -3744,10 +3722,7 @@ NULL
   arglist <- list(...)
   if (!"subsetName" %in% names(arglist))
     return(callNextMethod(x, ...))
-  subsetName <- arglist[["subsetName"]]
-  parentSpatialData <- arglist[["parentSpatialData"]]
-  .isSubset(x, subsetName)
-  .subsetSpatialData(x, subsetName, parentSpatialData)
+  .subsetSpatialData()
 }
 
 # Defunct without a deprecation release: it failed for every value, since
