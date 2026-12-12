@@ -2391,10 +2391,16 @@ NULL
 
 # Rewrites parents recorded as a bare stored-assay name, in objects saved
 # before parents were qualified, to "subset/assay", so that later subsets
-# or assays with that name can't change what they point to
+# or assays with that name can't change what they point to. Also records
+# ownsParent where it isn't (.ownsParent()), in objects saved before the
+# slot existed, so a change can't change what it is derived as.
 .qualifyParents <- function(x) {
   for (name in subsetNames(x)) {
     subset <- .subsets(x)[[name]]
+    if (is.na(.ownsParentSlot(subset))) {
+      subset <- .copySubset(subset, ownsParent = .ownsParent(x, name))
+      .subsets(x)[[name]] <- subset
+    }
     parent <- .parentAssay(subset)
     # a bare name of a subset made from an altExp is the altExp's assay;
     # that of a subset that holds its own parent data is a main assay
@@ -2677,9 +2683,7 @@ NULL
         subset,
         rowIndices = rows,
         colIndices = cols,
-        internalAssay = internal,
-        # recorded, as out may have other assays than object
-        ownsParent = ownsParent
+        internalAssay = internal
       )
     }
   }

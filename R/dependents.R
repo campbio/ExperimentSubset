@@ -65,6 +65,8 @@
   renamed <- .renamed(assayNames(before), newNames)
   if (length(renamed) == 0)
     return(after)
+  # recorded once every parent is renamed, so chains read in after resolve
+  holding <- character(0)
   for (name in subsetNames(before)) {
     if (!is.null(.rowRoot(before, name)))
       next
@@ -95,7 +97,7 @@
         && !identical(.assayOwners(before, parts[1])[[assayName]], ""))
       next
     if (.ownsParent(before, name) || owners[assayName] %in% name) {
-      after <- .setOwnsParent(after, name)
+      holding[name] <- assayName
       next
     }
     # matched by position, as [[ never finds "" or NA; of several such
@@ -105,6 +107,8 @@
     parent <- if (bare) newName else paste0(parts[1], "/", newName)
     .subsets(after)[[name]] <- .copySubset(subset, parentAssay = parent)
   }
+  for (name in names(holding))
+    after <- .recordOwnsParent(after, name, holding[[name]])
   after
 }
 
@@ -120,23 +124,39 @@
 # that lost what they were made from (.lostParents()): an error naming the
 # topmost of them, each keeping its own copy, or the topmost removed with
 # those below them. Those that stored their own copy already now hold
-# their own parent data, whatever dependents is (ADR 0008).
+# their own parent data, whatever dependents is, unless a subset up their
+# chain keeps a copy (ADR 0008).
 .resolveDependents <- function(before, after, dependents = "error") {
   .checkDependents(dependents)
   if (subsetCount(after) == 0)
     return(after)
   parents <- .lostParents(before, after)
-  for (name in parents$held)
-    after <- .setOwnsParent(after, name)
   lost <- parents$lost
-  if (length(lost) == 0)
-    return(after)
-  top <- lost[.topSubsets(before, names(lost))]
-  if (dependents == "error")
-    .stopLost(top)
-  if (dependents == "remove")
-    return(.removeLost(after, top, before))
-  .keepLost(before, after, lost)
+  if (length(lost) > 0) {
+    top <- lost[.topSubsets(before, names(lost))]
+    if (dependents == "error")
+      .stopLost(top)
+    if (dependents == "remove")
+      after <- .removeLost(after, top, before)
+    else
+      after <- .keepLost(before, after, lost)
+  }
+  # once kept, as a subset up the chain may now store its own copy
+  for (name in intersect(parents$held, subsetNames(after)))
+    after <- .recordOwnsParent(after, name, .primaryAssayName(before, name))
+  after
+}
+
+# x with subset name, which stores its own copy of its primary assay
+# primary, recorded as holding its own parent data (ADR 0008), unless
+# what its parentAssay points to still has that assay. Chains read in x
+# must resolve: a candidate's bare parent may name a main assay that is
+# gone, so it is read as recorded.
+.recordOwnsParent <- function(x, name, primary) {
+  marked <- .setOwnsParent(x, name)
+  if (is.null(.linkedHolder(marked, name, primary)))
+    return(marked)
+  x
 }
 
 # The subsets of both before and after that, in after, no longer see what
@@ -148,7 +168,8 @@
 # assay the name of the lost assay, and what names what was lost, for
 # messages. held names the subsets that stored the assay themselves, not
 # yet recorded as holding their own parent data, whose linked one is
-# gone. Chains are read in before: in after, a bare parentAssay naming a
+# gone from where it was stored: candidates for .recordOwnsParent().
+# Chains are read in before: in after, a bare parentAssay naming a
 # removed main assay could resolve to a subset that stores an assay of
 # that name.
 .lostParents <- function(before, after) {
@@ -340,7 +361,7 @@
     after <- .storeOwnAssay(after, name, assayName,
                             .subsetAssayView(before, name, assayName,
                                              withDimnames = FALSE))
-    after <- .setOwnsParent(after, name)
+    after <- .recordOwnsParent(after, name, assayName)
     message("Subset '", name, "' now stores its own assay '", assayName,
             "'.")
     kept <- c(kept, name)
@@ -488,7 +509,7 @@
 # altExps, spatial coordinates and trees, with a message unless quiet.
 # If its primary assay was removed's, or it stored its own copy of one
 # that it would otherwise see from removed, it now holds its own parent
-# data (ADR 0008).
+# data, unless its new parent has that assay (ADR 0008).
 .keepSeen <- function(before, x, child, removed, quiet = FALSE) {
   say <- if (quiet) function(...) invisible(NULL) else message
   # assays first, so a parentAssay that names one of them finds it
@@ -506,7 +527,7 @@
     stored <- c(stored, name)
   }
   if (.keepsParentFrom(before, child, removed, owners, stored))
-    x <- .setOwnsParent(x, child)
+    x <- .recordOwnsParent(x, child, .primaryAssayName(before, child))
   altExps <- .keepSeenAltExps(before, x, child, removed)
   x <- altExps$x
   stored <- c(stored, altExps$stored)
@@ -538,8 +559,9 @@
   x
 }
 
-# TRUE if subset child, made from subset removed, holds its own parent
-# data once removed is gone (ADR 0008): its primary assay is among stored,
+# TRUE if subset child, made from subset removed, may hold its own parent
+# data once removed is gone (ADR 0008), a candidate for
+# .recordOwnsParent(): its primary assay is among stored,
 # the assays .keepSeen() made it store, or it stored its own copy of one
 # it would otherwise see from removed. owners is .assayOwners(before,
 # child).

@@ -62,27 +62,41 @@ and stop the change above.
     a main assay nor a subset name, and names an assay the subset
     stores. This derivation is the only place left that knows the self
     rule.
-- `.copySubset()` copies the raw slot, so a rebuild keeps `NA` as `NA`.
+- `.copySubset()` copies the raw slot, so a rebuild keeps `NA` as `NA`
+  (until `.qualifyParents()` records it, section 6).
   `.createSubset()` leaves the prototype `FALSE`.
 
 ### 2. Where it is set to TRUE
 
-Each path that makes the state true records it:
+Each path that can make the state true names candidates, and
+`.recordOwnsParent(x, name, primary)` records `TRUE` for a candidate only
+if, on the object as the change leaves it, nothing up its chain has its
+primary assay where its `parentAssay` points (`.linkedHolder()` is
+`NULL`). This is the definition in section 1. It isn't enough that the
+subset stores its primary assay: a subset up the chain may keep a copy
+in the same change, or a re-rooted parent may still have that assay
+(revision after the spec review).
+
+The candidates:
 
 - `.keepLost()`: each subset that stores its own copy of its lost
   primary assay, for main, subset and altExp assays alike.
 - `.removeKeeping()` (`removeSubset(dependents = "keep")`): a child that
-  `.keepSeen()` makes store its primary assay, since what it was made
-  from is now its own copy. A child re-rooted onto the removed subset's
-  linked parent (`.madeFromLinked()`) stays `FALSE`.
+  `.keepSeen()` makes store its primary assay, or that already stored its
+  own copy of one it would otherwise see from the removed subset
+  (`.keepsParentFrom()`). A child re-rooted onto the main `counts`,
+  still there, isn't marked, though it now stores the removed subset's
+  copy.
 - `.resolveDependents()`: a subset that already stored its own copy of
   its primary assay (the "deliberate unlinked copy", skipped by
-  `.lostParents()` as `owner == name`) and whose parent data is gone in
-  `after`. This holds for every `dependents` value, and also when no
-  other subset lost anything.
+  `.lostParents()` as `owner == name`), whose linked one is gone from
+  where it was stored. They're checked after the keep or remove step,
+  for every `dependents` value, and also when no other subset lost
+  anything.
 - `.followAssayRenames()`: a subset that keeps its recorded parent
   because it stores its own copy of the renamed assay (the branch that
-  `owners[assayName] %in% name` takes today).
+  `owners[assayName] %in% name` takes today). They're checked after every
+  parent is renamed, so chains read in the result resolve.
 
 It's never set back to `FALSE`: the subset keeps reading its own copy,
 as today. This includes when a main assay of that name is added again,
@@ -144,6 +158,11 @@ so the problem is reported at the change rather than at the next read.
   `.ownsParent()` derives the value, exactly as the self rule does today.
   That depends on whether the slot exists, not on which version saved
   the object.
+- `.qualifyParents()`, which every change path runs first, also records
+  the derived value in subsets where it's `NA`. A change, such as adding
+  a main assay of that name back, then can't change what it derives as,
+  and an old object behaves as an updated one from its first change on
+  (revision after the spec review).
 - `updateObject()`:
   - The `Subset*` method derives each subset's value with
     `.ownsParent()` on the object as given, before it updates the
@@ -183,7 +202,13 @@ before the change:
 
    Not shown for:
    - the subsets made from a kept subset;
-   - a deliberate copy while its main assay exists.
+   - a deliberate copy while its main assay exists;
+   - a deliberate copy made from `"s/counts"` when `s` keeps a copy of
+     the removed main `counts` in the same change; it can then drop its
+     own copy and read `s`'s;
+   - a child re-rooted by `removeSubset(dependents = "keep")` onto the
+     main `counts`, still there; it can then drop its copy and read the
+     main one.
 3. The flag survives `cbind`, `x[i, j]` and a main assay of the same name
    being added back (the summary still marks it; values unchanged).
 4. Saved objects: a new fixture `es-1.25.3.rds`, made by
@@ -194,7 +219,9 @@ before the change:
    - `validObject()` passes;
    - `assay()` of `s`, `t` and `u` matches values recorded in the test;
    - `subsetParent()` is unchanged;
-   - the summary marks `s`.
+   - the summary marks `s`;
+   - after a main `counts` is added back, both still mark `s` and stop
+     `setSubsetExperiment()` from dropping its copy.
 5. Existing tests pass unchanged: every lookup gives the same result as
    before.
 

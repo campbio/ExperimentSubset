@@ -6955,7 +6955,7 @@ test_that("A subset can't drop the only copy of its parent data (#128)", {
   msg <- paste0("Subset 's' was made from 'counts', which only it stores ",
                 "now. Keep 'counts' in 'value', or remove the subset with ",
                 "removeSubset().")
-  for (dependents in c("error", "keep", "remove")) {
+  for (dependents in c("keep", "remove", "error")) {
     unchanged <- es
     expect_error(
       unchanged <- setSubsetExperiment(unchanged, "s", value,
@@ -7066,6 +7066,44 @@ test_that("subsetSummary() marks subsets that hold their parent data (#128)", {
   expect_no_match(summaryLine(es, "clean"), "own copy", fixed = TRUE)
 })
 
+test_that("A subset isn't marked while its parent's data remains (#128)", {
+  # x, made from s's counts, stores its own; s keeps a copy of the main
+  # counts, which x then sees linked again
+  es <- makeParentEs()
+  es <- createSubset(es, "x", rows = 1:2, cols = 1:3, parentAssay = "s/counts")
+  suppressMessages(
+    es <- setSubsetAssay(es, "x", assay(es, "x") * 3, "counts", unlink = TRUE)
+  )
+  kept <- es
+  suppressMessages(assay(kept, "counts", dependents = "keep") <- NULL)
+  expect_match(summaryLine(kept, "s"), "counts (own copy)", fixed = TRUE)
+  expect_no_match(summaryLine(kept, "x"), "own copy", fixed = TRUE)
+  value <- getSubsetExperiment(kept, "x")
+  assays(value) <- list(logcounts = assay(value, "logcounts"))
+  expect_no_error(dropped <- setSubsetExperiment(kept, "x", value))
+  expect_equal(assay(dropped, "x"), assay(es, "s")[1:2, 1:3])
+
+})
+
+test_that("A re-rooted subset isn't marked while its parent remains (#128)", {
+  # removeSubset(): u, made from s, which stored its own counts, is made
+  # from the main counts, still there; t, made from s's scaled, isn't
+  es <- makeParentEs()
+  suppressMessages(
+    es <- setSubsetAssay(es, "s", assay(es, "s") + 100, "counts",
+                         unlink = TRUE)
+  )
+  suppressMessages(kept <- removeSubset(es, "s", dependents = "keep"))
+  expect_equal(subsetParent(kept, "u"), list("counts"))
+  expect_no_match(summaryLine(kept, "u"), "own copy", fixed = TRUE)
+  expect_match(summaryLine(kept, "t"), "scaled (own copy)", fixed = TRUE)
+  expect_equal(assay(kept, "u"), assay(es, "u"))
+  value <- getSubsetExperiment(kept, "u")
+  assays(value) <- list(logcounts = assay(value, "logcounts"))
+  expect_no_error(dropped <- setSubsetExperiment(kept, "u", value))
+  expect_equal(assay(dropped, "u"), assay(es, "counts")[2:3, 3:5])
+})
+
 test_that("A subset keeps holding its parent data through changes (#128)", {
   es <- makeOwnCopyEs()
   suppressMessages(assay(es, "counts", dependents = "keep") <- NULL)
@@ -7113,6 +7151,18 @@ test_that("Objects saved before the ownsParent slot still work (#128)", {
     expect_match(summaryLine(es, "u"), "counts (own copy)", fixed = TRUE)
     expect_no_match(summaryLine(es, "t"), "own copy", fixed = TRUE)
     # s can't drop its copy, and so can't come to read u's
+    value <- getSubsetExperiment(es, "s")
+    assays(value) <- list(other = assay(value, "counts") + 1)
+    expect_error(setSubsetExperiment(es, "s", value, dependents = "keep"),
+                 "Subset 's' was made from 'counts', which only it stores",
+                 fixed = TRUE)
+  }
+  # a change records it in the old object too, so a main assay of that
+  # name added back doesn't change it, as for an updated object
+  for (es in list(old, updated)) {
+    assay(es, "counts") <- counts * 0L
+    expect_match(summaryLine(es, "s"), "counts (own copy)", fixed = TRUE)
+    expect_equal(assay(es, "s"), counts[1:4, 1:8])
     value <- getSubsetExperiment(es, "s")
     assays(value) <- list(other = assay(value, "counts") + 1)
     expect_error(setSubsetExperiment(es, "s", value, dependents = "keep"),
