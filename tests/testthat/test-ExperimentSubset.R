@@ -7127,6 +7127,14 @@ test_that("A subset keeps holding its parent data through changes (#128)", {
                subsetViews(es, c("s", "t", "u", "v")))
 })
 
+test_that("ownsParent must be one value (#128)", {
+  expect_error(ExperimentSubset:::AssaySubset(ownsParent = logical(0)),
+               "'ownsParent' must be TRUE, FALSE or NA.", fixed = TRUE)
+  expect_error(ExperimentSubset:::AssaySubset(ownsParent = c(TRUE, FALSE)),
+               "'ownsParent' must be TRUE, FALSE or NA.", fixed = TRUE)
+  expect_true(validObject(ExperimentSubset:::AssaySubset(ownsParent = NA)))
+})
+
 test_that("Objects saved before the ownsParent slot still work (#128)", {
   set.seed(1)
   counts <- matrix(rpois(60, lambda = 5), nrow = 6,

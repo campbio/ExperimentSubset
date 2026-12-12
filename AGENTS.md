@@ -88,7 +88,8 @@ or deploy the site locally. Add new exports to `_pkgdown.yml` and run
   data its `parentAssay` names, because that data is gone from where
   `parentAssay` points: kept with `dependents = "keep"`, or holding its
   own copy already when that data was removed or renamed (ADR 0008).
-  Every path that makes that true sets it with `.setOwnsParent()`.
+  Every path that can make that true sets it with `.recordOwnsParent()`,
+  which checks that data really is gone; never set the slot directly.
   Code that walks parents reads it with `.ownsParent(x, name)`, never by
   matching assay names; only that accessor derives it from names, for
   objects saved before the slot (`NA`, from `.ownsParentSlot()`).

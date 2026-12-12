@@ -3895,12 +3895,6 @@ NULL
    && parent %in% assayNames(.internalAssay(subset)))
 }
 
-# x with subset name recorded as holding its own parent data (ADR 0008)
-.setOwnsParent <- function(x, name) {
-  .subsets(x)[[name]] <- .copySubset(.subsets(x)[[name]], ownsParent = TRUE)
-  x
-}
-
 # subset with the slots named in ... replaced and every other slot kept, so
 # a rebuilt subset can't lose one
 .copySubset <- function(subset, ...) {

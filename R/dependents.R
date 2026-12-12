@@ -149,11 +149,14 @@
 
 # x with subset name, which stores its own copy of its primary assay
 # primary, recorded as holding its own parent data (ADR 0008), unless
-# what its parentAssay points to still has that assay. Chains read in x
-# must resolve: a candidate's bare parent may name a main assay that is
-# gone, so it is read as recorded.
+# what its parentAssay points to still has that assay. The only setter of
+# ownsParent: every path that can make it true calls this. Its chain is
+# read with the slot set, as its bare parent may name a main assay that
+# is gone.
 .recordOwnsParent <- function(x, name, primary) {
-  marked <- .setOwnsParent(x, name)
+  marked <- x
+  .subsets(marked)[[name]] <- .copySubset(.subsets(x)[[name]],
+                                          ownsParent = TRUE)
   if (is.null(.linkedHolder(marked, name, primary)))
     return(marked)
   x
@@ -515,7 +518,8 @@
   # assays first, so a parentAssay that names one of them finds it
   stored <- character(0)
   owners <- .assayOwners(before, child)
-  rootHolders <- .rootAssayHolders(before, .rowRoot(before, child))
+  root <- .rowRoot(before, child)
+  rootHolders <- .rootAssayHolders(before, root)
   for (name in names(owners)) {
     owner <- owners[[name]]
     from <- if (owner == "") rootHolders[[name]] else owner
@@ -526,7 +530,7 @@
                                          withDimnames = FALSE))
     stored <- c(stored, name)
   }
-  if (.keepsParentFrom(before, child, removed, owners, stored))
+  if (.keepsParentFrom(before, child, removed, owners, stored, root))
     x <- .recordOwnsParent(x, child, .primaryAssayName(before, child))
   altExps <- .keepSeenAltExps(before, x, child, removed)
   x <- altExps$x
@@ -563,14 +567,15 @@
 # data once removed is gone (ADR 0008), a candidate for
 # .recordOwnsParent(): its primary assay is among stored,
 # the assays .keepSeen() made it store, or it stored its own copy of one
-# it would otherwise see from removed. owners is .assayOwners(before,
-# child).
-.keepsParentFrom <- function(before, child, removed, owners, stored) {
+# it would otherwise see from removed. owners and root are
+# .assayOwners(before, child) and .rowRoot(before, child).
+.keepsParentFrom <- function(before, child, removed, owners, stored, root) {
   primary <- .primaryAssayName(before, child)
   if (primary %in% stored)
     return(TRUE)
   primary %in% names(owners) && owners[[primary]] == child &&
-    identical(.linkedHolder(before, child, primary)$holder, removed)
+    identical(.linkedHolder(before, child, primary, root = root)$holder,
+              removed)
 }
 
 # x with subset child storing what it saw in before of the altExps that

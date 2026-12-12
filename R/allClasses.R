@@ -32,7 +32,12 @@ setClassUnion("NullOrNumeric", c("NULL", "numeric"))
     altExpName = "NullOrCharacter",
     ownsParent = "logical"
   ),
-  prototype = prototype(ownsParent = FALSE)
+  prototype = prototype(ownsParent = FALSE),
+  validity = function(object) {
+    if (length(.ownsParentSlot(object)) != 1)
+      return("'ownsParent' must be TRUE, FALSE or NA.")
+    TRUE
+  }
 )
 
 #' An S4 class for \code{SummarizedExperiment} objects with added support for
