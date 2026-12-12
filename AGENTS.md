@@ -72,7 +72,8 @@ or deploy the site locally. Add new exports to `_pkgdown.yml` and run
   and `colIndices` (indices into the parent), `parentAssay` (the name of
   the assay or subset it was made from, so subsets can chain),
   `internalAssay` (a SummarizedExperiment-like object holding the
-  subset's own assays and metadata), and `altExpName` (ADR 0007).
+  subset's own assays and metadata), `altExpName` (ADR 0007) and
+  `ownsParent` (ADR 0008).
 - `altExpName` is set only on a subset made with
   `createSubset(altExp =)`: its rows, and those of subsets made from it,
   index that altExp's features, not the main object's, while columns
@@ -83,6 +84,14 @@ or deploy the site locally. Add new exports to `_pkgdown.yml` and run
   slot, and returns `NULL` for objects saved before it existed. Rebuild
   a subset with `.copySubset()`, which keeps every slot, not
   `AssaySubset()` field by field.
+- `ownsParent` is `TRUE` on a subset that stores, as its own assay, the
+  data its `parentAssay` names, because that data is gone from where
+  `parentAssay` points: kept with `dependents = "keep"`, or holding its
+  own copy already when that data was removed or renamed (ADR 0008).
+  Every path that makes that true sets it with `.setOwnsParent()`.
+  Code that walks parents reads it with `.ownsParent(x, name)`, never by
+  matching assay names; only that accessor derives it from names, for
+  objects saved before the slot (`NA`, from `.ownsParentSlot()`).
 - `SubsetSummarizedExperiment`, `SubsetRangedSummarizedExperiment`,
   `SubsetSingleCellExperiment`, `SubsetTreeSummarizedExperiment` and
   `SubsetSpatialExperiment`: each extends its Bioconductor class with one
@@ -98,11 +107,11 @@ or deploy the site locally. Add new exports to `_pkgdown.yml` and run
 - Never use `@`. Inside the package, use the internal accessors in
   `R/ExperimentSubset.R` (`.subsets()`, `.subsets<-`, `.subsetName()`,
   `.rowIndices()`, `.colIndices()`, `.parentAssay()`, `.internalAssay()`,
-  `.internalAssay<-`, `.rootAltExp()`). Users see the exported API
-  (`createSubset()`, `setSubsetAssay()`, `getSubsetAssay()`, `subsetNames()`,
-  `subsetRowData()`, `subsetColData()`, ...) and the base methods
-  (`assay()`, `reducedDims()`, `metadata()`, `altExps()`) called with
-  `subsetName =`.
+  `.internalAssay<-`, `.rootAltExp()`, `.ownsParent()`). Users see the
+  exported API (`createSubset()`, `setSubsetAssay()`, `getSubsetAssay()`,
+  `subsetNames()`, `subsetRowData()`, `subsetColData()`, ...) and the base
+  methods (`assay()`, `reducedDims()`, `metadata()`, `altExps()`) called
+  with `subsetName =`.
 
 ## Tests
 
