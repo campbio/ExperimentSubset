@@ -1,6 +1,6 @@
 # Record that a subset holds its own parent data (#128)
 
-- **Status:** Proposed
+- **Status:** Approved (2026-12-12)
 - **Date:** 2026-12-12
 - **Branch:** `feature/own-parent-state`, from `devel`
 - **Lands:** one PR to `devel` (1.25.4); devel only, no release port
@@ -122,19 +122,18 @@ copy (the example above) or its primary assay was gone, so `assay(x, "s")`
 stopped with "'counts' is not an assay of subset 's'." No other path
 removes a subset's own assay: `setSubsetAssay()` only replaces one.
 
-Alternative, matching the existing "parent gone" behavior: allow it,
-and leave `s` without its primary assay. Reads would stop with "'counts'
-is not an assay of subset 's'." rather than the change stopping. The
-flag would still keep `s` from reading `u`. I recommend the stop, since
-it reports the problem at the change rather than at the next read;
-please say if you prefer the other.
+Chosen over allowing it, which would match the existing "parent gone"
+behavior (reads stop with "'counts' is not an assay of subset 's'."),
+so the problem is reported at the change rather than at the next read.
 
 ### 5. What users see
 
-- `subsetSummary()`: the Parent column of a subset with `.ownsParent()`
-  `TRUE` ends in ` (own copy)`, for example `counts (own copy)`. The
-  subsets made from it aren't marked; their column still ends in their
-  own chain, for example `s -> counts`.
+- `subsetSummary()`: in the Parent column of a subset with `.ownsParent()`
+  `TRUE`, its own parent, the first entry, is followed by ` (own copy)`:
+  `counts (own copy)`, or `s/scaled (own copy) -> s -> counts`. The
+  marker goes there rather than at the end of the line, where it would
+  seem to describe the main assay. The subsets made from it aren't
+  marked.
 - `subsetParent()` and `show()` are unchanged. `show()` lists only subset
   and assay names, so the Parent column is where the state shows. The
   issue says "a show() change"; this is that change.

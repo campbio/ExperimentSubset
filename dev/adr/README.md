@@ -43,4 +43,4 @@ why, is the point.
 | [0005](0005-experimentsubset-class-union.md) | Add an ExperimentSubset class union over the Subset* classes | Accepted | 2026-11-04 |
 | [0006](0006-define-subset-methods-in-loops.md) | Define the Subset* methods once, in loops over the classes | Accepted | 2026-11-19 |
 | [0007](0007-altexp-subsets.md) | Subsets made from an altExp: an altExpName slot on AssaySubset | Accepted | 2026-11-21 |
-| [0008](0008-owns-parent-slot.md) | Subsets that hold their own parent data: an ownsParent slot on AssaySubset | Proposed | 2026-12-12 |
+| [0008](0008-owns-parent-slot.md) | Subsets that hold their own parent data: an ownsParent slot on AssaySubset | Accepted | 2026-12-12 |

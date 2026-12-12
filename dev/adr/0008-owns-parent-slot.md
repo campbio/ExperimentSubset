@@ -1,6 +1,6 @@
 # 0008. Subsets that hold their own parent data: an ownsParent slot on AssaySubset
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** Joshua D. Campbell
 
