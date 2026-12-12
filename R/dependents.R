@@ -505,11 +505,7 @@
                                          withDimnames = FALSE))
     stored <- c(stored, name)
   }
-  primary <- .primaryAssayName(before, child)
-  if (primary %in% stored
-      || (primary %in% names(owners) && owners[[primary]] == child
-          && identical(.linkedHolder(before, child, primary)$holder,
-                       removed)))
+  if (.keepsParentFrom(before, child, removed, owners, stored))
     x <- .setOwnsParent(x, child)
   altExps <- .keepSeenAltExps(before, x, child, removed)
   x <- altExps$x
@@ -540,6 +536,19 @@
     }
   }
   x
+}
+
+# TRUE if subset child, made from subset removed, holds its own parent
+# data once removed is gone (ADR 0008): its primary assay is among stored,
+# the assays .keepSeen() made it store, or it stored its own copy of one
+# it would otherwise see from removed. owners is .assayOwners(before,
+# child).
+.keepsParentFrom <- function(before, child, removed, owners, stored) {
+  primary <- .primaryAssayName(before, child)
+  if (primary %in% stored)
+    return(TRUE)
+  primary %in% names(owners) && owners[[primary]] == child &&
+    identical(.linkedHolder(before, child, primary)$holder, removed)
 }
 
 # x with subset child storing what it saw in before of the altExps that
