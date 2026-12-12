@@ -35,7 +35,10 @@ happens to the subsets made from what is removed.
     what it saw of what is removed, with a message such as "Subset 's'
     now stores its own assay 'counts'.", and sees the same data as
     before. That copy isn't linked: an assay of the same name added
-    later doesn't replace it. For \code{removeSubset}, a subset made
+    later doesn't replace it, and the subset can't remove it with
+    \code{setSubsetExperiment}. \code{\link{subsetSummary}} marks
+    its parent \code{(own copy)}, as for a subset that already stored
+    its own copy of what is removed. For \code{removeSubset}, a subset made
     from a removed subset is then made from that subset's parent
     instead, with its own copy of the assays, altExps, spatial
     coordinates and trees it saw from the removed subset; one made with

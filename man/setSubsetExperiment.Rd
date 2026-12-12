@@ -61,7 +61,10 @@ Updated \code{ExperimentSubset} object. Linked assays that are
   Everything else in \code{value} replaces the subset's own data: an own
   assay, reducedDim, altExp or column that \code{value} no longer has is
   removed from the subset; for an assay another subset was made from, see
-  \code{dependents}. Nothing else is stored: not row ranges, row and
+  \code{dependents}. A subset that holds its own copy of the assay it
+  was made from, once that is gone from its parent, such as one kept with
+  \code{dependents = "keep"}, can't remove it: that is an error, and
+  nothing is stored. Nothing else is stored: not row ranges, row and
   column trees, spatial coordinates, images, \code{colPairs},
   \code{rowPairs} or \code{mainExpName}.
 }

@@ -40,8 +40,11 @@ extends, and of each subset's stored object.}
   it extends updates the main object, and each subset is updated too.
   Since version 1.23.55, each subset records whether it was made from an
   altExp with \code{createSubset(altExp =)}; subsets of objects saved
-  before then record that they weren't. Such objects also work without
-  \code{updateObject()}.
+  before then record that they weren't. Since version 1.25.4, each
+  subset also records whether it holds its own copy of the data it was
+  made from, as \code{dependents = "keep"} leaves it; for objects saved
+  before then, it is worked out from the subset's assay names. Such
+  objects also work without \code{updateObject()}.
 }
 \examples{
 # an object with a subset

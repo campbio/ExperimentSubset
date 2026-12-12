@@ -13,6 +13,9 @@
 #' @param altExpName \code{character(1)} or \code{NULL}. The altExp whose
 #'   features the subset's rows index, for a subset made with
 #'   \code{createSubset(altExp =)}.
+#' @param ownsParent \code{logical(1)}. Whether the subset stores, as its
+#'   own assay, the data its \code{parentAssay} names (ADR 0008); \code{NA}
+#'   when not recorded.
 #' @return A \code{AssaySubset} object.
 #' @keywords internal
 AssaySubset <- function(subsetName = "subset",
@@ -20,14 +23,16 @@ AssaySubset <- function(subsetName = "subset",
                         colIndices = NULL,
                         parentAssay = "counts",
                         internalAssay = NULL,
-                        altExpName = NULL) {
+                        altExpName = NULL,
+                        ownsParent = FALSE) {
   x <- .AssaySubset(
     subsetName = subsetName,
     rowIndices = rowIndices,
     colIndices = colIndices,
     parentAssay = parentAssay,
     internalAssay = internalAssay,
-    altExpName = altExpName
+    altExpName = altExpName,
+    ownsParent = ownsParent
   )
 
   return(x)
@@ -789,6 +794,7 @@ NULL
   # unchanged linked assays are not stored; changed ones only if unlink
   # allows it, checked before anything is stored
   x <- before <- .qualifyParents(x)
+  .checkKeepsOwnParent(x, subsetName, value)
   owners <- .assayOwners(x, subsetName)
   stored <- .assaysToStore(x, subsetName, value, owners)
   # the same for the altExps' assays, so one error names every assay
@@ -830,6 +836,21 @@ NULL
   for (name in names(sources))
     .unlinkMessage(subsetName, name, sources[[name]])
   x
+}
+
+# Stops if value, for setSubsetExperiment(), lacks the primary assay of
+# subsetName when that subset holds its own parent data (ADR 0008): its
+# copy is the only one
+.checkKeepsOwnParent <- function(x, subsetName, value) {
+  if (!.ownsParent(x, subsetName))
+    return(invisible(NULL))
+  primary <- .primaryAssayName(x, subsetName)
+  internal <- .internalAssay(.subsets(x)[[subsetName]])
+  if (!primary %in% assayNames(internal) || primary %in% assayNames(value))
+    return(invisible(NULL))
+  stop("Subset '", subsetName, "' was made from '", primary, "', which ",
+       "only it stores now. Keep '", primary, "' in 'value', or remove the ",
+       "subset with removeSubset().")
 }
 
 # .checkAltExpAssayNames() for the altExps of value, for
@@ -1003,6 +1024,9 @@ NULL
 
     for (i in seq_along(subsetNames(x))) {
       parent <- subsetParent(x, subsetNames(x)[i])
+      # a subset that holds its own parent data (ADR 0008)
+      if (length(parent) > 0 && .ownsParent(x, subsetNames(x)[i]))
+        parent[[1]] <- paste(parent[[1]], "(own copy)")
       nameCol[[i]] <- subsetNames(x)[i]
       parentCol[[i]] <-
         paste(unlist(parent), collapse = " -> ")
@@ -2067,10 +2091,11 @@ NULL
 # name; it resolves when one subset stores it. NULL if nothing matches.
 # With altExp, parentAssay names an assay of that altExp: a bare name is
 # the main object's altExp's, and only "P/assay" points into a subset.
-# self is the subset whose parentAssay it is, if known: one that stores
-# its bare parent assay itself, kept when that main assay was removed
-# (#122), is made from the main object.
-.parentSubsetName <- function(x, parentAssay, altExp = NULL, self = NULL) {
+# ownsParent is that of the subset whose parentAssay it is (.ownsParent()):
+# a bare name of a subset that holds its own parent data is a main assay,
+# even when the main object no longer has it (ADR 0008).
+.parentSubsetName <- function(x, parentAssay, altExp = NULL,
+                              ownsParent = FALSE) {
   if (!is.null(altExp)) {
     parts <- if (is.null(parentAssay)) NULL else .splitQualified(parentAssay)
     if (!is.null(parts) && parts[1] %in% subsetNames(x))
@@ -2087,9 +2112,9 @@ NULL
       return(parts[1])
     return(NULL)
   }
-  holders <- .assayHolders(x, parentAssay)
-  if (!is.null(self) && self %in% holders)
+  if (ownsParent)
     return(NULL)
+  holders <- .assayHolders(x, parentAssay)
   if (length(holders) > 1)
     stop("The parent '", parentAssay, "' is stored in subsets ",
          paste0("'", holders, "'", collapse = ", "), ".")
@@ -2103,21 +2128,22 @@ NULL
 # up the parent chain: each step moves up one subset, so a longer walk
 # means a cycle. label names where the walk started, in the error. altExp
 # is that of the subset whose parent parentAssay is, if it was made from an
-# altExp, and self its name, if it is a subset (see .parentSubsetName()).
+# altExp, and ownsParent whether it holds its own parent data (see
+# .parentSubsetName()).
 .containerChain <- function(x, parentAssay, label = parentAssay,
-                            altExp = NULL, self = NULL) {
+                            altExp = NULL, ownsParent = FALSE) {
   # before the loop changes parentAssay
   force(label)
   chain <- character(0)
   for (step in seq_len(subsetCount(x) + 1)) {
-    container <- .parentSubsetName(x, parentAssay, altExp, self)
+    container <- .parentSubsetName(x, parentAssay, altExp, ownsParent)
     if (is.null(container))
       return(chain)
     chain <- c(container, chain)
     subset <- .subsets(x)[[container]]
     parentAssay <- .parentAssay(subset)
     altExp <- .rootAltExp(subset)
-    self <- container
+    ownsParent <- .ownsParent(x, container)
   }
   stop("The parent chain of '", label, "' does not lead to a main assay.")
 }
@@ -2126,7 +2152,7 @@ NULL
 .subsetChain <- function(x, subsetName) {
   subset <- .subsets(x)[[subsetName]]
   chain <- .containerChain(x, .parentAssay(subset), subsetName,
-                           .rootAltExp(subset), self = subsetName)
+                           .rootAltExp(subset), .ownsParent(x, subsetName))
   c(chain, subsetName)
 }
 
@@ -2278,16 +2304,16 @@ NULL
 # getIndices is .rowIndices or .colIndices. altExp is that of the subset
 # whose parent parentAssay is. The root of the columns is the main object;
 # the root of the rows is the main object, or the altExp of the subset
-# made with createSubset(altExp =), where lifting rows stops. self is the
-# subset whose parent parentAssay is, if it is one.
+# made with createSubset(altExp =), where lifting rows stops. ownsParent
+# is that of the subset whose parent parentAssay is (.ownsParent()).
 .liftIndices <- function(x, parentAssay, indices, getIndices,
                          container = NULL, label = parentAssay,
-                         altExp = NULL, self = NULL) {
+                         altExp = NULL, ownsParent = FALSE) {
   force(label)
   rows <- identical(getIndices, .rowIndices)
   if (rows && !is.null(altExp))
     return(indices)
-  chain <- .containerChain(x, parentAssay, label, altExp, self)
+  chain <- .containerChain(x, parentAssay, label, altExp, ownsParent)
   if (!is.null(container))
     chain <- chain[seq_along(chain) > match(container, chain)]
   for (subset in rev(chain)) {
@@ -2305,7 +2331,7 @@ NULL
   subset <- .subsets(x)[[subsetName]]
   .liftIndices(x, .parentAssay(subset), getIndices(subset), getIndices,
                container, label = subsetName, altExp = .rootAltExp(subset),
-               self = subsetName)
+               ownsParent = .ownsParent(x, subsetName))
 }
 
 # An assay as seen in a subset: its own, or a view of the nearest
@@ -2371,12 +2397,11 @@ NULL
     subset <- .subsets(x)[[name]]
     parent <- .parentAssay(subset)
     # a bare name of a subset made from an altExp is the altExp's assay;
-    # one the subset stores itself was kept when its main assay was
-    # removed (#122)
+    # that of a subset that holds its own parent data is a main assay
+    # (ADR 0008)
     bare <- !is.null(parent) && !parent %in% c(assayNames(x), subsetNames(x))
     if (!bare || grepl("/", parent, fixed = TRUE)
-        || !is.null(.rootAltExp(subset))
-        || parent %in% assayNames(.internalAssay(subset)))
+        || !is.null(.rootAltExp(subset)) || .ownsParent(x, name))
       next
     holders <- .assayHolders(x, parent)
     if (length(holders) != 1)
@@ -2630,10 +2655,11 @@ NULL
       rows <- .rowIndices(subset)
       cols <- .colIndices(subset)
       altExp <- .rootAltExp(subset)
+      ownsParent <- .ownsParent(object, name)
       # rows of a subset made from an altExp follow the altExp's rows
       # later, in .carryCombined()
       if (is.null(.parentSubsetName(object, .parentAssay(subset), altExp,
-                                    self = name))) {
+                                    ownsParent))) {
         if (!is.null(maps$rows[[k]]) && is.null(altExp))
           rows <- maps$rows[[k]][rows]
         if (!is.null(maps$cols[[k]]))
@@ -2651,7 +2677,9 @@ NULL
         subset,
         rowIndices = rows,
         colIndices = cols,
-        internalAssay = internal
+        internalAssay = internal,
+        # recorded, as out may have other assays than object
+        ownsParent = ownsParent
       )
     }
   }
@@ -3834,6 +3862,41 @@ NULL
   x@altExpName
 }
 
+# ownsParent slot (AssaySubset), as recorded: TRUE when the subset stores,
+# as its own assay, the data its parentAssay names, as that data is gone
+# from where parentAssay points; NA when not recorded, as in objects saved
+# before the slot existed (ADR 0008). Read .ownsParent() instead, except
+# to copy the slot.
+.ownsParentSlot <- function(x) {
+  if (!methods::.hasSlot(x, "ownsParent"))
+    return(NA)
+  x@ownsParent
+}
+
+# Whether subset name of x holds its own parent data (see
+# .ownsParentSlot()): the recorded value, or where none is recorded, the
+# value derived from its names, as before the slot existed. A subset that
+# stores an assay named like its bare parent, which names no main assay
+# or subset, was kept when that main assay was removed (#122); without
+# this, a parent walk would search the subsets for one storing that name.
+.ownsParent <- function(x, name) {
+  subset <- .subsets(x)[[name]]
+  recorded <- .ownsParentSlot(subset)
+  if (!is.na(recorded))
+    return(recorded)
+  parent <- .parentAssay(subset)
+  (is.null(.rootAltExp(subset)) && !is.null(parent)
+   && !grepl("/", parent, fixed = TRUE)
+   && !parent %in% c(assayNames(x), subsetNames(x))
+   && parent %in% assayNames(.internalAssay(subset)))
+}
+
+# x with subset name recorded as holding its own parent data (ADR 0008)
+.setOwnsParent <- function(x, name) {
+  .subsets(x)[[name]] <- .copySubset(.subsets(x)[[name]], ownsParent = TRUE)
+  x
+}
+
 # subset with the slots named in ... replaced and every other slot kept, so
 # a rebuilt subset can't lose one
 .copySubset <- function(subset, ...) {
@@ -3842,7 +3905,8 @@ NULL
                 colIndices = .colIndices(subset),
                 parentAssay = .parentAssay(subset),
                 internalAssay = .internalAssay(subset),
-                altExpName = .rootAltExp(subset))
+                altExpName = .rootAltExp(subset),
+                ownsParent = .ownsParentSlot(subset))
   changes <- list(...)
   slots[names(changes)] <- changes
   do.call(AssaySubset, slots)

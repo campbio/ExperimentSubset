@@ -173,8 +173,11 @@ NULL
 #'   it extends updates the main object, and each subset is updated too.
 #'   Since version 1.23.55, each subset records whether it was made from an
 #'   altExp with \code{createSubset(altExp =)}; subsets of objects saved
-#'   before then record that they weren't. Such objects also work without
-#'   \code{updateObject()}.
+#'   before then record that they weren't. Since version 1.25.4, each
+#'   subset also records whether it holds its own copy of the data it was
+#'   made from, as \code{dependents = "keep"} leaves it; for objects saved
+#'   before then, it is worked out from the subset's assay names. Such
+#'   objects also work without \code{updateObject()}.
 #' @param object An \code{ExperimentSubset} object.
 #' @param ... Passed on to \code{updateObject()} of the class the object
 #'   extends, and of each subset's stored object.
@@ -198,7 +201,8 @@ NULL
 NULL
 
 # A subset, with the slots that objects saved before them lack, and its
-# stored object updated
+# stored object updated. ownsParent, which needs the whole object to
+# derive, is added as NA (not recorded); the Subset* methods record it.
 setMethod(
   f = "updateObject",
   signature = "AssaySubset",
@@ -218,9 +222,14 @@ for (cls in .esClasses) {
     definition = function(object, ..., verbose = FALSE) {
       object <- callNextMethod()
       subsets <- .subsets(object)
-      for (name in names(subsets))
-        subsets[[name]] <- updateObject(subsets[[name]], ...,
-                                        verbose = verbose)
+      for (name in names(subsets)) {
+        # recorded as read from the object, before the subset is updated
+        ownsParent <- .ownsParent(object, name)
+        subsets[[name]] <- .copySubset(
+          updateObject(subsets[[name]], ..., verbose = verbose),
+          ownsParent = ownsParent
+        )
+      }
       .subsets(object) <- subsets
       object
     }
