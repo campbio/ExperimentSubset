@@ -35,7 +35,11 @@ The function displays the content of an \code{ExperimentSubset}
   assays inside these subsets. This function also depicts how and in what
   order the subsets in the object are linked with their parents. Moreover,
   all supplementary data inside the subsets such as \code{reducedDims} and
-  \code{altExps} are also displayed against each subset entry.
+  \code{altExps} are also displayed against each subset entry. A parent
+  marked \code{(own copy)}, such as \code{counts (own copy)}, is one
+  that is gone from where the subset was made, while the subset holds its
+  own copy of it, as \code{dependents = "keep"} leaves it (see
+  \code{\link{removeSubset}}).
 }
 \examples{
 data(sce_chcl, package = "scds")

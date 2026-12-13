@@ -50,7 +50,8 @@
 # subsets made from a renamed assay following it: a bare parent, and
 # "P/assay" where P sees that assay linked from the main object. A subset
 # that stores its own assay of that name, as dependents = "keep" leaves
-# it (#122), keeps reading it. Subsets made from an altExp don't see the
+# it (#122), keeps reading it and its recorded parent, and now holds its
+# own parent data (ADR 0008). Subsets made from an altExp don't see the
 # main assays. A subset that would see an assay of its own, or of a
 # subset above it, in place of a renamed linked one is an error.
 .followAssayRenames <- function(before, after) {
@@ -64,6 +65,8 @@
   renamed <- .renamed(assayNames(before), newNames)
   if (length(renamed) == 0)
     return(after)
+  # recorded once every parent is renamed, so chains read in after resolve
+  holding <- character(0)
   for (name in subsetNames(before)) {
     if (!is.null(.rowRoot(before, name)))
       next
@@ -89,10 +92,14 @@
     if (!bare && (is.null(parts) || !parts[2] %in% names(renamed)))
       next
     assayName <- if (bare) parent else parts[2]
-    if (owners[assayName] %in% name
-        || (!bare
-            && !identical(.assayOwners(before, parts[1])[[assayName]], "")))
+    # P stores its own, which isn't renamed
+    if (!bare
+        && !identical(.assayOwners(before, parts[1])[[assayName]], ""))
       next
+    if (.ownsParent(before, name) || owners[assayName] %in% name) {
+      holding[name] <- assayName
+      next
+    }
     # matched by position, as [[ never finds "" or NA; of several such
     # names, the first is the assay a version that recorded the first
     # assay's name as the default parent meant (#137)
@@ -100,6 +107,8 @@
     parent <- if (bare) newName else paste0(parts[1], "/", newName)
     .subsets(after)[[name]] <- .copySubset(subset, parentAssay = parent)
   }
+  for (name in names(holding))
+    after <- .recordOwnsParent(after, name, holding[[name]])
   after
 }
 
@@ -114,33 +123,61 @@
 # after, a change of before, with what dependents says done to the subsets
 # that lost what they were made from (.lostParents()): an error naming the
 # topmost of them, each keeping its own copy, or the topmost removed with
-# those below them
+# those below them. Those that stored their own copy already now hold
+# their own parent data, whatever dependents is, unless a subset up their
+# chain keeps a copy (ADR 0008).
 .resolveDependents <- function(before, after, dependents = "error") {
   .checkDependents(dependents)
   if (subsetCount(after) == 0)
     return(after)
-  lost <- .lostParents(before, after)
-  if (length(lost) == 0)
-    return(after)
-  top <- lost[.topSubsets(before, names(lost))]
-  if (dependents == "error")
-    .stopLost(top)
-  if (dependents == "remove")
-    return(.removeLost(after, top, before))
-  .keepLost(before, after, lost)
+  parents <- .lostParents(before, after)
+  lost <- parents$lost
+  if (length(lost) > 0) {
+    top <- lost[.topSubsets(before, names(lost))]
+    if (dependents == "error")
+      .stopLost(top)
+    if (dependents == "remove")
+      after <- .removeLost(after, top, before)
+    else
+      after <- .keepLost(before, after, lost)
+  }
+  # once kept, as a subset up the chain may now store its own copy
+  for (name in intersect(parents$held, subsetNames(after)))
+    after <- .recordOwnsParent(after, name, .primaryAssayName(before, name))
+  after
+}
+
+# x with subset name, which stores its own copy of its primary assay
+# primary, recorded as holding its own parent data (ADR 0008), unless
+# what its parentAssay points to still has that assay. The only setter of
+# ownsParent: every path that can make it true calls this. Its chain is
+# read with the slot set, as its bare parent may name a main assay that
+# is gone.
+.recordOwnsParent <- function(x, name, primary) {
+  marked <- x
+  .subsets(marked)[[name]] <- .copySubset(.subsets(x)[[name]],
+                                          ownsParent = TRUE)
+  if (is.null(.linkedHolder(marked, name, primary)))
+    return(marked)
+  x
 }
 
 # The subsets of both before and after that, in after, no longer see what
 # they were made from: the altExp they were made from with
 # createSubset(altExp =), or their primary assay, where it was stored in
 # before. A subset that stored the assay itself hasn't lost it: it wasn't
-# made from its own copy. A list named by subset of list(kind, assay,
-# what): kind is "altExp" or "assay", assay the name of the lost assay,
-# and what names what was lost, for messages. Chains are read in before:
-# in after, a bare parentAssay naming a removed main assay could resolve
-# to a subset that stores an assay of that name.
+# made from its own copy. A list of lost and held. lost is a list named
+# by subset of list(kind, assay, what): kind is "altExp" or "assay",
+# assay the name of the lost assay, and what names what was lost, for
+# messages. held names the subsets that stored the assay themselves, not
+# yet recorded as holding their own parent data, whose linked one is
+# gone from where it was stored: candidates for .recordOwnsParent().
+# Chains are read in before: in after, a bare parentAssay naming a
+# removed main assay could resolve to a subset that stores an assay of
+# that name.
 .lostParents <- function(before, after) {
   lost <- list()
+  held <- character(0)
   for (name in intersect(subsetNames(after), subsetNames(before))) {
     chain <- .subsetChain(before, name)
     oldRoot <- .rowRoot(before, name)
@@ -156,8 +193,14 @@
     if (!primary %in% names(owners))
       next
     owner <- owners[[primary]]
-    if (owner == name)
+    if (owner == name) {
+      linked <- .linkedHolder(before, name, primary, chain, oldRoot)
+      altExp <- if (!is.null(linked) && linked$root) root$altExp
+      if (!.ownsParent(before, name) && !is.null(linked)
+          && !primary %in% .heldAssays(after, linked$holder, altExp))
+        held <- c(held, name)
       next
+    }
     holder <- owner
     altExp <- NULL
     if (owner == "") {
@@ -170,7 +213,29 @@
                          what = .assayWords(primary, holder, owner,
                                             oldRoot$altExp))
   }
-  lost
+  list(lost = lost, held = held)
+}
+
+# Where subset name of x sees its primary assay primary linked from, or
+# would if it didn't store its own: list(holder, root), where holder is
+# "" for the main object or a subset name, and root is TRUE when that is
+# where the root of its rows (from .rowRoot()) stores it, an altExp's
+# part if it has one. NULL if nothing up its chain has it. chain and root
+# are .subsetChain(x, name) and .rowRoot(x, name).
+.linkedHolder <- function(x, name, primary, chain = .subsetChain(x, name),
+                          root = .rowRoot(x, name)) {
+  fromRoot <- if (is.null(root)) length(chain) == 1 else root$start == name
+  if (!fromRoot) {
+    owners <- .assayOwners(x, chain[length(chain) - 1])
+    if (!primary %in% names(owners))
+      return(NULL)
+    if (owners[[primary]] != "")
+      return(list(holder = owners[[primary]], root = FALSE))
+  }
+  holders <- .rootAssayHolders(x, root)
+  if (!primary %in% names(holders))
+    return(NULL)
+  list(holder = holders[[primary]], root = TRUE)
 }
 
 # Names of the assays that holder ("" for the main object, or a subset)
@@ -277,7 +342,8 @@
 }
 
 # after, with each subset in lost (from .lostParents()) storing as its own
-# what it saw of its lost assay in before, with a message; parents first,
+# what it saw of its lost assay in before, and so holding its own parent
+# data (ADR 0008), with a message; parents first,
 # by their chains in before, so one that sees its parent's copy needs
 # none. Stops, before anything
 # is stored, if an altExp they were made from was removed (#127).
@@ -298,6 +364,7 @@
     after <- .storeOwnAssay(after, name, assayName,
                             .subsetAssayView(before, name, assayName,
                                              withDimnames = FALSE))
+    after <- .recordOwnsParent(after, name, assayName)
     message("Subset '", name, "' now stores its own assay '", assayName,
             "'.")
     kept <- c(kept, name)
@@ -442,13 +509,17 @@
 
 # x with subset child, re-rooted from subset removed (.reRoot()), storing
 # as its own what it saw in before from removed's own storage: assays,
-# altExps, spatial coordinates and trees, with a message unless quiet
+# altExps, spatial coordinates and trees, with a message unless quiet.
+# If its primary assay was removed's, or it stored its own copy of one
+# that it would otherwise see from removed, it now holds its own parent
+# data, unless its new parent has that assay (ADR 0008).
 .keepSeen <- function(before, x, child, removed, quiet = FALSE) {
   say <- if (quiet) function(...) invisible(NULL) else message
   # assays first, so a parentAssay that names one of them finds it
   stored <- character(0)
   owners <- .assayOwners(before, child)
-  rootHolders <- .rootAssayHolders(before, .rowRoot(before, child))
+  root <- .rowRoot(before, child)
+  rootHolders <- .rootAssayHolders(before, root)
   for (name in names(owners)) {
     owner <- owners[[name]]
     from <- if (owner == "") rootHolders[[name]] else owner
@@ -459,6 +530,8 @@
                                          withDimnames = FALSE))
     stored <- c(stored, name)
   }
+  if (.keepsParentFrom(before, child, removed, owners, stored, root))
+    x <- .recordOwnsParent(x, child, .primaryAssayName(before, child))
   altExps <- .keepSeenAltExps(before, x, child, removed)
   x <- altExps$x
   stored <- c(stored, altExps$stored)
@@ -488,6 +561,21 @@
     }
   }
   x
+}
+
+# TRUE if subset child, made from subset removed, may hold its own parent
+# data once removed is gone (ADR 0008), a candidate for
+# .recordOwnsParent(): its primary assay is among stored,
+# the assays .keepSeen() made it store, or it stored its own copy of one
+# it would otherwise see from removed. owners and root are
+# .assayOwners(before, child) and .rowRoot(before, child).
+.keepsParentFrom <- function(before, child, removed, owners, stored, root) {
+  primary <- .primaryAssayName(before, child)
+  if (primary %in% stored)
+    return(TRUE)
+  primary %in% names(owners) && owners[[primary]] == child &&
+    identical(.linkedHolder(before, child, primary, root = root)$holder,
+              removed)
 }
 
 # x with subset child storing what it saw in before of the altExps that

@@ -6930,3 +6930,251 @@ test_that("A whole stored altExp with an unnamed assay stays (#140)", {
     expect_equal(altExp(es, "ADT", subsetName = "s"), adt, info = unnamed)
   }
 })
+
+# The line of subsetSummary(es) for subset name
+summaryLine <- function(es, name) {
+  lines <- capture.output(subsetSummary(es))
+  lines[grepl(paste0("^[0-9]+ +", name, " "), lines)]
+}
+
+# makeParentEs() with a subset v that stores its own unlinked "counts"
+makeOwnCopyEs <- function() {
+  es <- makeParentEs()
+  es <- createSubset(es, "v", rows = 2:4, cols = 3:9, parentAssay = "counts")
+  suppressMessages(
+    setSubsetAssay(es, "v", assay(es, "v") * 10, "counts", unlink = TRUE)
+  )
+}
+
+test_that("A subset can't drop the only copy of its parent data (#128)", {
+  es <- makeOwnCopyEs()
+  suppressMessages(assay(es, "counts", dependents = "keep") <- NULL)
+  before <- subsetViews(es)
+  value <- getSubsetExperiment(es, "s")
+  assays(value) <- list(other = assay(value, "counts") + 1)
+  msg <- paste0("Subset 's' was made from 'counts', which only it stores ",
+                "now. Keep 'counts' in 'value', or remove the subset with ",
+                "removeSubset().")
+  for (dependents in c("keep", "remove", "error")) {
+    unchanged <- es
+    expect_error(
+      unchanged <- setSubsetExperiment(unchanged, "s", value,
+                                       dependents = dependents),
+      msg, fixed = TRUE
+    )
+    expect_identical(unchanged, es)
+  }
+  expect_error(setSubsetExperiment(es, "s", value), msg, fixed = TRUE)
+  # s doesn't read v's copy
+  expect_equal(subsetViews(es), before)
+  expect_equal(subsetParent(es, "s"), list("counts"))
+  # changing the copy, or the other assays, still works
+  value <- getSubsetExperiment(es, "s")
+  assay(value, "counts") <- assay(value, "counts") + 1
+  expect_no_error(changed <- setSubsetExperiment(es, "s", value,
+                                                 unlink = TRUE))
+  expect_equal(assay(changed, "s"), assay(es, "s") + 1)
+
+  # the same for a subset kept from an altExp assay
+  es <- makeAdtEs()
+  es <- createSubset(es, "clean.antibodies", rows = c("CD3", "CD4", "CD8"),
+                     parentAssay = "clean/clr", altExp = "ADT")
+  suppressMessages(
+    altExp(es, "ADT", subsetName = "clean", dependents = "keep") <- NULL
+  )
+  value <- getSubsetExperiment(es, "clean.antibodies")
+  assay(value, "clr") <- NULL
+  expect_error(setSubsetExperiment(es, "clean.antibodies", value),
+               paste0("Subset 'clean.antibodies' was made from 'clr', ",
+                      "which only it stores now."), fixed = TRUE)
+})
+
+test_that("subsetSummary() marks subsets that hold their parent data (#128)", {
+  es <- makeOwnCopyEs()
+  # a copy stored with unlink while the main assay is there isn't marked
+  for (name in subsetNames(es))
+    expect_no_match(summaryLine(es, name), "own copy", fixed = TRUE)
+
+  # kept when a main assay is removed; v, which stored its own copy
+  # already, now holds its parent data too
+  kept <- es
+  suppressMessages(assay(kept, "counts", dependents = "keep") <- NULL)
+  expect_match(summaryLine(kept, "s"), "counts (own copy)", fixed = TRUE)
+  expect_match(summaryLine(kept, "v"), "counts (own copy)", fixed = TRUE)
+  for (name in c("t", "u", "w"))
+    expect_no_match(summaryLine(kept, name), "own copy", fixed = TRUE)
+  # and with dependents = "remove": v isn't removed, and is marked
+  removed <- es
+  suppressWarnings(assay(removed, "counts", dependents = "remove") <- NULL)
+  expect_equal(subsetNames(removed), c("w", "v"))
+  expect_match(summaryLine(removed, "v"), "counts (own copy)", fixed = TRUE)
+
+  # with only v made from counts, the default dependents removes it
+  # without an error
+  alone <- removeSubset(es, c("s", "t", "u"))
+  removed <- alone
+  assay(removed, "counts") <- NULL
+  expect_match(summaryLine(removed, "v"), "counts (own copy)", fixed = TRUE)
+  expect_equal(assay(removed, "v"), assay(alone, "v"))
+
+  # a rename leaves v with its own copy and its recorded parent
+  renamed <- alone
+  assayNames(renamed) <- c("raw", "logcounts")
+  expect_match(summaryLine(renamed, "v"), "counts (own copy)", fixed = TRUE)
+  expect_equal(subsetParent(renamed, "v"), list("counts"))
+
+  # kept when a subset's assay is removed: t, made from "s/scaled"
+  value <- getSubsetExperiment(es, "s")
+  assay(value, "scaled") <- NULL
+  suppressMessages(
+    kept <- setSubsetExperiment(es, "s", value, dependents = "keep")
+  )
+  expect_match(summaryLine(kept, "t"), "s/scaled (own copy) -> s -> counts",
+               fixed = TRUE)
+  expect_no_match(summaryLine(kept, "u"), "own copy", fixed = TRUE)
+
+  # kept by removeSubset(): t now holds its parent data; u, made from s's
+  # linked counts, is made from the main counts instead
+  suppressMessages(kept <- removeSubset(es, "s", dependents = "keep"))
+  expect_match(summaryLine(kept, "t"), "scaled (own copy)", fixed = TRUE)
+  expect_no_match(summaryLine(kept, "u"), "own copy", fixed = TRUE)
+
+  # t storing its own scaled already, with unlink: holds its parent data
+  # once s's is gone, by either path, though it stores nothing new
+  ownT <- es
+  suppressMessages(
+    ownT <- setSubsetAssay(ownT, "t", assay(ownT, "t") + 1, "scaled",
+                           unlink = TRUE)
+  )
+  expect_no_match(summaryLine(ownT, "t"), "own copy", fixed = TRUE)
+  expect_no_message(kept <- setSubsetExperiment(ownT, "s", value))
+  expect_match(summaryLine(kept, "t"), "s/scaled (own copy)", fixed = TRUE)
+  expect_equal(assay(kept, "t"), assay(ownT, "t"))
+  suppressMessages(kept <- removeSubset(ownT, "s", dependents = "keep"))
+  expect_match(summaryLine(kept, "t"), "scaled (own copy)", fixed = TRUE)
+  expect_equal(assay(kept, "t"), assay(ownT, "t"))
+
+  # kept when an altExp assay is removed
+  es <- makeAdtEs()
+  es <- createSubset(es, "clean.antibodies", rows = c("CD3", "CD4", "CD8"),
+                     parentAssay = "clean/clr", altExp = "ADT")
+  suppressMessages(
+    altExp(es, "ADT", subsetName = "clean", dependents = "keep") <- NULL
+  )
+  expect_match(summaryLine(es, "clean.antibodies"), "(own copy)",
+               fixed = TRUE)
+  expect_no_match(summaryLine(es, "clean"), "own copy", fixed = TRUE)
+})
+
+test_that("A subset isn't marked while its parent's data remains (#128)", {
+  # x, made from s's counts, stores its own; s keeps a copy of the main
+  # counts, which x then sees linked again
+  es <- makeParentEs()
+  es <- createSubset(es, "x", rows = 1:2, cols = 1:3, parentAssay = "s/counts")
+  suppressMessages(
+    es <- setSubsetAssay(es, "x", assay(es, "x") * 3, "counts", unlink = TRUE)
+  )
+  kept <- es
+  suppressMessages(assay(kept, "counts", dependents = "keep") <- NULL)
+  expect_match(summaryLine(kept, "s"), "counts (own copy)", fixed = TRUE)
+  expect_no_match(summaryLine(kept, "x"), "own copy", fixed = TRUE)
+  value <- getSubsetExperiment(kept, "x")
+  assays(value) <- list(logcounts = assay(value, "logcounts"))
+  expect_no_error(dropped <- setSubsetExperiment(kept, "x", value))
+  expect_equal(assay(dropped, "x"), assay(es, "s")[1:2, 1:3])
+
+})
+
+test_that("A re-rooted subset isn't marked while its parent remains (#128)", {
+  # removeSubset(): u, made from s, which stored its own counts, is made
+  # from the main counts, still there; t, made from s's scaled, isn't
+  es <- makeParentEs()
+  suppressMessages(
+    es <- setSubsetAssay(es, "s", assay(es, "s") + 100, "counts",
+                         unlink = TRUE)
+  )
+  suppressMessages(kept <- removeSubset(es, "s", dependents = "keep"))
+  expect_equal(subsetParent(kept, "u"), list("counts"))
+  expect_no_match(summaryLine(kept, "u"), "own copy", fixed = TRUE)
+  expect_match(summaryLine(kept, "t"), "scaled (own copy)", fixed = TRUE)
+  expect_equal(assay(kept, "u"), assay(es, "u"))
+  value <- getSubsetExperiment(kept, "u")
+  assays(value) <- list(logcounts = assay(value, "logcounts"))
+  expect_no_error(dropped <- setSubsetExperiment(kept, "u", value))
+  expect_equal(assay(dropped, "u"), assay(es, "counts")[2:3, 3:5])
+})
+
+test_that("A subset keeps holding its parent data through changes (#128)", {
+  es <- makeOwnCopyEs()
+  suppressMessages(assay(es, "counts", dependents = "keep") <- NULL)
+  # a main assay of that name added back doesn't link it again
+  added <- es
+  assay(added, "counts") <- assay(added, "logcounts") * 0
+  expect_match(summaryLine(added, "s"), "counts (own copy)", fixed = TRUE)
+  expect_equal(subsetViews(added, c("s", "t", "u", "v")),
+               subsetViews(es, c("s", "t", "u", "v")))
+  # [ and cbind keep it
+  cut <- es[, 1:9]
+  expect_match(summaryLine(cut, "s"), "counts (own copy)", fixed = TRUE)
+  expect_equal(assay(cut, "s"), assay(es, "s"))
+  other <- ExperimentSubset(SingleCellExperiment(
+    list(logcounts = assay(es, "logcounts")[, 1:2])
+  ))
+  colnames(other) <- c("d1", "d2")
+  combined <- cbind(es, other)
+  expect_match(summaryLine(combined, "s"), "counts (own copy)", fixed = TRUE)
+  expect_equal(subsetViews(combined, c("s", "t", "u", "v")),
+               subsetViews(es, c("s", "t", "u", "v")))
+})
+
+test_that("ownsParent must be one value (#128)", {
+  expect_error(ExperimentSubset:::AssaySubset(ownsParent = logical(0)),
+               "'ownsParent' must be TRUE, FALSE or NA.", fixed = TRUE)
+  expect_error(ExperimentSubset:::AssaySubset(ownsParent = c(TRUE, FALSE)),
+               "'ownsParent' must be TRUE, FALSE or NA.", fixed = TRUE)
+  expect_true(validObject(ExperimentSubset:::AssaySubset(ownsParent = NA)))
+})
+
+test_that("Objects saved before the ownsParent slot still work (#128)", {
+  set.seed(1)
+  counts <- matrix(rpois(60, lambda = 5), nrow = 6,
+                   dimnames = list(paste0("gene", 1:6),
+                                   paste0("cell", 1:10)))
+  path <- test_path("fixtures", "es-1.25.3.rds")
+  old <- readRDS(path)
+  updated <- updateObject(readRDS(path))
+  expect_false(methods::.hasSlot(ExperimentSubset:::.subsets(old)[["s"]],
+                                 "ownsParent"))
+  for (subset in as.list(ExperimentSubset:::.subsets(updated))) {
+    expect_true(methods::.hasSlot(subset, "ownsParent"))
+    expect_true(validObject(subset))
+  }
+  for (es in list(old, updated)) {
+    expect_equal(assay(es, "s"), counts[1:4, 1:8])
+    expect_equal(assay(es, "t"), counts[1:3, 1:5])
+    expect_equal(assay(es, "u"), counts[2:5, 2:9] * 10L)
+    expect_equal(subsetParent(es, "s"), list("counts"))
+    expect_equal(subsetParent(es, "t"), list("s", "counts"))
+    expect_match(summaryLine(es, "s"), "counts (own copy)", fixed = TRUE)
+    expect_match(summaryLine(es, "u"), "counts (own copy)", fixed = TRUE)
+    expect_no_match(summaryLine(es, "t"), "own copy", fixed = TRUE)
+    # s can't drop its copy, and so can't come to read u's
+    value <- getSubsetExperiment(es, "s")
+    assays(value) <- list(other = assay(value, "counts") + 1)
+    expect_error(setSubsetExperiment(es, "s", value, dependents = "keep"),
+                 "Subset 's' was made from 'counts', which only it stores",
+                 fixed = TRUE)
+  }
+  # a change records it in the old object too, so a main assay of that
+  # name added back doesn't change it, as for an updated object
+  for (es in list(old, updated)) {
+    assay(es, "counts") <- counts * 0L
+    expect_match(summaryLine(es, "s"), "counts (own copy)", fixed = TRUE)
+    expect_equal(assay(es, "s"), counts[1:4, 1:8])
+    value <- getSubsetExperiment(es, "s")
+    assays(value) <- list(other = assay(value, "counts") + 1)
+    expect_error(setSubsetExperiment(es, "s", value, dependents = "keep"),
+                 "Subset 's' was made from 'counts', which only it stores",
+                 fixed = TRUE)
+  }
+})

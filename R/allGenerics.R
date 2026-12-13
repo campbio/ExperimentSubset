@@ -248,7 +248,11 @@ setGeneric(
 #'   assays inside these subsets. This function also depicts how and in what
 #'   order the subsets in the object are linked with their parents. Moreover,
 #'   all supplementary data inside the subsets such as \code{reducedDims} and
-#'   \code{altExps} are also displayed against each subset entry.
+#'   \code{altExps} are also displayed against each subset entry. A parent
+#'   marked \code{(own copy)}, such as \code{counts (own copy)}, is one
+#'   that is gone from where the subset was made, while the subset holds its
+#'   own copy of it, as \code{dependents = "keep"} leaves it (see
+#'   \code{\link{removeSubset}}).
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @return Prints all the available subset information against the input
 #'   \code{ExperimentSubset} object.
@@ -689,7 +693,10 @@ setGeneric(
 #'   Everything else in \code{value} replaces the subset's own data: an own
 #'   assay, reducedDim, altExp or column that \code{value} no longer has is
 #'   removed from the subset; for an assay another subset was made from, see
-#'   \code{dependents}. Nothing else is stored: not row ranges, row and
+#'   \code{dependents}. A subset that holds its own copy of the assay it
+#'   was made from, once that is gone from its parent, such as one kept with
+#'   \code{dependents = "keep"}, can't remove it: that is an error, and
+#'   nothing is stored. Nothing else is stored: not row ranges, row and
 #'   column trees, spatial coordinates, images, \code{colPairs},
 #'   \code{rowPairs} or \code{mainExpName}.
 #' @rdname setSubsetExperiment
@@ -743,7 +750,10 @@ setGeneric(
 #'       what it saw of what is removed, with a message such as "Subset 's'
 #'       now stores its own assay 'counts'.", and sees the same data as
 #'       before. That copy isn't linked: an assay of the same name added
-#'       later doesn't replace it. For \code{removeSubset}, a subset made
+#'       later doesn't replace it, and the subset can't remove it with
+#'       \code{setSubsetExperiment}. \code{\link{subsetSummary}} marks
+#'       its parent \code{(own copy)}, as for a subset that already stored
+#'       its own copy of what is removed. For \code{removeSubset}, a subset made
 #'       from a removed subset is then made from that subset's parent
 #'       instead, with its own copy of the assays, altExps, spatial
 #'       coordinates and trees it saw from the removed subset; one made with

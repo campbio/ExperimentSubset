@@ -27,6 +27,11 @@ to store additional subset data.}
 \item{\code{altExpName}}{\code{character(1)} or \code{NULL}. For a subset made
 with \code{createSubset(altExp =)}, the name of the altExp whose
 features its rows index; \code{NULL} for other subsets (ADR 0007).}
+
+\item{\code{ownsParent}}{\code{logical(1)}. \code{TRUE} when the subset stores,
+as its own assay, the data its \code{parentAssay} names, as that data
+is gone from where \code{parentAssay} points; \code{NA} when not
+recorded (ADR 0008).}
 }}
 
 \keyword{internal}

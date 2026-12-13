@@ -16,6 +16,10 @@ setClassUnion("NullOrNumeric", c("NULL", "numeric"))
 #' @slot altExpName \code{character(1)} or \code{NULL}. For a subset made
 #'   with \code{createSubset(altExp =)}, the name of the altExp whose
 #'   features its rows index; \code{NULL} for other subsets (ADR 0007).
+#' @slot ownsParent \code{logical(1)}. \code{TRUE} when the subset stores,
+#'   as its own assay, the data its \code{parentAssay} names, as that data
+#'   is gone from where \code{parentAssay} points; \code{NA} when not
+#'   recorded (ADR 0008).
 #' @import methods
 .AssaySubset <- setClass(
   "AssaySubset",
@@ -25,8 +29,15 @@ setClassUnion("NullOrNumeric", c("NULL", "numeric"))
     colIndices = "NullOrNumeric",
     parentAssay = "NullOrCharacter",
     internalAssay = "ANY",
-    altExpName = "NullOrCharacter"
-  )
+    altExpName = "NullOrCharacter",
+    ownsParent = "logical"
+  ),
+  prototype = prototype(ownsParent = FALSE),
+  validity = function(object) {
+    if (length(.ownsParentSlot(object)) != 1)
+      return("'ownsParent' must be TRUE, FALSE or NA.")
+    TRUE
+  }
 )
 
 #' An S4 class for \code{SummarizedExperiment} objects with added support for
