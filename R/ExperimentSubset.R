@@ -2554,6 +2554,18 @@ NULL
            " in one object and an assay in another; subset names must ",
            "differ from assay names. Rename one of them before combining.")
   }
+  # nor the parent a subset of another object holds its own copy of,
+  # which the subset would take the place of (#144)
+  for (k in which(hasSubsets)) {
+    reserved <- .reservedParentNames(objects[[k]])
+    others <- unlist(lapply(objects[-k][hasSubsets[-k]], subsetNames))
+    clashes <- which(reserved %in% others)
+    if (length(clashes) > 0)
+      stop("'", reserved[[clashes[1]]], "' is a subset in one object, and ",
+           "in another the parent that subset '", names(reserved)[clashes[1]],
+           "' was made from and now stores its own copy of. Create the ",
+           "subset under a different name before combining.")
+  }
   invisible(NULL)
 }
 
@@ -3895,6 +3907,28 @@ NULL
    && parent %in% assayNames(.internalAssay(subset)))
 }
 
+# The bare parents, named by subset, of the subsets of x that hold their
+# own parent data (.ownsParent()) where no main assay or subset of x has
+# that name any more, as after dependents = "keep" or a rename of the
+# main assays. A subset of that name would take the parent's place in
+# every parent walk, so new subsets can't take these names (#144).
+# Subsets made from an altExp are left out: their bare parent names an
+# assay of the altExp, never a subset.
+.reservedParentNames <- function(x) {
+  reserved <- character(0)
+  for (name in subsetNames(x)) {
+    subset <- .subsets(x)[[name]]
+    parent <- .parentAssay(subset)
+    if (is.null(parent) || !is.null(.rootAltExp(subset))
+        || grepl("/", parent, fixed = TRUE)
+        || parent %in% c(assayNames(x), subsetNames(x))
+        || !.ownsParent(x, name))
+      next
+    reserved[name] <- parent
+  }
+  reserved
+}
+
 # subset with the slots named in ... replaced and every other slot kept, so
 # a rebuilt subset can't lose one
 .copySubset <- function(subset, ...) {
@@ -3930,6 +3964,12 @@ NULL
   if (subsetName %in% assayNames(x))
     stop("'subsetName' must differ from the names of existing assays; '",
          subsetName, "' is already an assay name.")
+
+  reserved <- .reservedParentNames(x)
+  if (subsetName %in% reserved)
+    stop("'subsetName' must differ from '", subsetName, "', which subset '",
+         names(reserved)[match(subsetName, reserved)], "' was made from ",
+         "and now stores its own copy of.")
 
   testForRows <- is.null(rows) || is.numeric(rows) || is.character(rows)
   if (!testForRows)
