@@ -2426,7 +2426,9 @@ NULL
 #'   of the second and later objects are moved to where that object's
 #'   columns (for \code{cbind}) or rows (for \code{rbind}) are in the
 #'   result. Subset names must be unique across the objects, and
-#'   differ from the assay names of all of them.
+#'   differ from the assay names of all of them, and from the parent of
+#'   a subset in another object that stores its own copy of it, as after
+#'   \code{dependents = "keep"} (see \code{\link{createSubset}}).
 #'
 #'   \code{combineCols(x, ...)} and \code{combineRows(x, ...)} combine
 #'   objects whose rows (for \code{combineCols}) or columns (for
@@ -2555,11 +2557,11 @@ NULL
            "differ from assay names. Rename one of them before combining.")
   }
   # nor the parent a subset of another object holds its own copy of,
-  # which the subset would take the place of (#144)
+  # which the subset would take the place of (#144); a reserved name is
+  # never one of object k's own subset names
   for (k in which(hasSubsets)) {
     reserved <- .reservedParentNames(objects[[k]])
-    others <- unlist(lapply(objects[-k][hasSubsets[-k]], subsetNames))
-    clashes <- which(reserved %in% others)
+    clashes <- which(reserved %in% allNames)
     if (length(clashes) > 0)
       stop("'", reserved[[clashes[1]]], "' is a subset in one object, and ",
            "in another the parent that subset '", names(reserved)[clashes[1]],

@@ -35,9 +35,9 @@ experiment object.}
 
 \item{subsetName}{\code{character(1)} Specify the name of the subset to
 create. It must differ from the names of existing subsets and assays,
-and from a removed or renamed main assay that a subset was made from
-and now stores its own copy of, such as one kept with
-\code{dependents = "keep"}.}
+and from the parent of a subset that now stores its own copy of it,
+once no assay or subset has that name, as after the assay or subset
+it was made from was removed with \code{dependents = "keep"}.}
 
 \item{rows}{\code{numeric} or \code{character} vector. Specify the rows to
 include in this subset. If \code{missing} or \code{NULL}, all rows are
