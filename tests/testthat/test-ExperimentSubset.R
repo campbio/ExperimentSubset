@@ -7178,3 +7178,88 @@ test_that("Objects saved before the ownsParent slot still work (#128)", {
                  fixed = TRUE)
   }
 })
+
+test_that("A new subset can't take a kept subset's removed parent (#144)", {
+  es <- makeParentEs()
+  suppressMessages(assay(es, "counts", dependents = "keep") <- NULL)
+  msg <- paste0("'subsetName' must differ from 'counts', which subset 's' ",
+                "was made from and now stores its own copy of.")
+  expect_error(createSubset(es, "counts", rows = 1:2, cols = 1:2,
+                            parentAssay = "logcounts"),
+               msg, fixed = TRUE)
+  expect_equal(subsetParent(es, "s"), list("counts"))
+  # the name is free once no subset holds that parent
+  freed <- suppressWarnings(removeSubset(es, "s", dependents = "remove"))
+  expect_no_error(freed <- createSubset(freed, "counts", rows = 1:2,
+                                        cols = 1:2, parentAssay = "logcounts"))
+  expect_equal(subsetParent(freed, "counts"), list("logcounts"))
+})
+
+test_that("A new subset can't take a renamed parent held as a copy (#144)", {
+  # v stores its own counts; once the main counts is renamed, v holds it
+  es <- makeOwnCopyEs()
+  assayNames(es)[assayNames(es) == "counts"] <- "raw"
+  expect_equal(subsetParent(es, "v"), list("counts"))
+  expect_error(createSubset(es, "counts", rows = 1:2, cols = 1:2,
+                            parentAssay = "logcounts"),
+               paste0("'subsetName' must differ from 'counts', which subset ",
+                      "'v' was made from and now stores its own copy of."),
+               fixed = TRUE)
+})
+
+test_that("Combining can't bring in a kept subset's removed parent (#144)", {
+  kept <- makeParentEs()
+  suppressMessages(assay(kept, "counts", dependents = "keep") <- NULL)
+  m <- assay(kept, "logcounts")
+  colnames(m) <- paste0("d", seq_len(ncol(m)))
+  other <- ExperimentSubset(SingleCellExperiment(list(logcounts = m)))
+  other <- createSubset(other, "counts", rows = 1:2, cols = 1:2,
+                        parentAssay = "logcounts")
+  msg <- paste0("'counts' is a subset in one object, and in another the ",
+                "parent that subset 's' was made from and now stores its ",
+                "own copy of. Create the subset under a different name ",
+                "before combining.")
+  expect_error(cbind(kept, other), msg, fixed = TRUE)
+  expect_error(cbind(other, kept), msg, fixed = TRUE)
+  expect_error(combineCols(kept, other), msg, fixed = TRUE)
+  byRows <- assay(kept, "logcounts")
+  rownames(byRows) <- paste0("h", seq_len(nrow(byRows)))
+  below <- ExperimentSubset(SingleCellExperiment(list(logcounts = byRows)))
+  below <- createSubset(below, "counts", rows = 1:2, cols = 1:2,
+                        parentAssay = "logcounts")
+  expect_error(rbind(kept, below), msg, fixed = TRUE)
+  expect_error(rbind(below, kept), msg, fixed = TRUE)
+  expect_error(combineRows(kept, below), msg, fixed = TRUE)
+  # a main assay of that name is fine: s keeps reading its own copy
+  other <- removeSubset(other, "counts")
+  assay(other, "counts") <- m * 0
+  combined <- combineCols(kept, other)
+  expect_equal(assay(combined, "s"), assay(kept, "s"))
+})
+
+test_that("A new subset can't take a re-rooted subset's parent (#144)", {
+  # c, made from P's own x, holds x once P is removed: x was never a main
+  # assay
+  es <- makeParentEs()
+  es <- createSubset(es, "P", rows = 1:3, cols = 1:8, parentAssay = "counts")
+  es <- setSubsetAssay(es, "P", assay(es, "P") * 100, "x")
+  es <- createSubset(es, "c", rows = 1:2, cols = 2:5, parentAssay = "P/x")
+  before <- assay(es, "c")
+  suppressMessages(es <- removeSubset(es, "P", dependents = "keep"))
+  expect_equal(subsetParent(es, "c"), list("x"))
+  expect_error(createSubset(es, "x", rows = 1:2, cols = 1:2,
+                            parentAssay = "logcounts"),
+               paste0("'subsetName' must differ from 'x', which subset 'c' ",
+                      "was made from and now stores its own copy of."),
+               fixed = TRUE)
+  expect_equal(assay(es, "c"), before)
+})
+
+test_that("Objects saved before the ownsParent slot reserve it too (#144)", {
+  old <- readRDS(test_path("fixtures", "es-1.25.3.rds"))
+  for (es in list(old, updateObject(old))) {
+    expect_error(createSubset(es, "counts", rows = 1:2, cols = 1:2),
+                 "'subsetName' must differ from 'counts', which subset",
+                 fixed = TRUE)
+  }
+})
