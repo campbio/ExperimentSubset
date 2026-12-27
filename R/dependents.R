@@ -89,16 +89,23 @@
            "called '", hidden[1], "'. Rename it first.")
     if (is.null(parent))
       next
-    parts <- .splitQualified(parent)
-    # made from subset P: its primary assay, found through P, as "P/assay"
-    # (#145); one without a name can't be stored as its own copy
-    fromSubset <- parent %in% subsetNames(before)
-    if (fromSubset) {
-      parts <- c(parent, primary)
-      if (.isUnnamed(primary))
-        next
+    # made from subset P, it found its primary assay through P: if it
+    # stores its own copy of a renamed one that P sees linked, it records
+    # "P/assay" and holds its own parent data (#145); otherwise it follows
+    # the rename through P
+    if (parent %in% subsetNames(before)) {
+      if (!.isUnnamed(primary) && primary %in% names(renamed)
+          && .assayOwners(before, parent)[primary] %in% ""
+          && (.ownsParent(before, name) || owners[primary] %in% name)) {
+        .subsets(after)[[name]] <- .copySubset(
+          subset, parentAssay = paste0(parent, "/", primary)
+        )
+        holding[name] <- primary
+      }
+      next
     }
-    bare <- !fromSubset && parent %in% names(renamed)
+    parts <- .splitQualified(parent)
+    bare <- parent %in% names(renamed)
     if (!bare && (is.null(parts) || !parts[2] %in% names(renamed)))
       next
     assayName <- if (bare) parent else parts[2]
@@ -107,17 +114,9 @@
         && !identical(.assayOwners(before, parts[1])[[assayName]], ""))
       next
     if (.ownsParent(before, name) || owners[assayName] %in% name) {
-      # its primary assay is no longer found through P under that name
-      if (fromSubset)
-        .subsets(after)[[name]] <- .copySubset(
-          subset, parentAssay = paste0(parent, "/", assayName)
-        )
       holding[name] <- assayName
       next
     }
-    # one without its own copy follows the rename through P
-    if (fromSubset)
-      next
     # matched by position, as [[ never finds "" or NA; of several such
     # names, the first is the assay a version that recorded the first
     # assay's name as the default parent meant (#137)

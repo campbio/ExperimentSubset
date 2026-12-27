@@ -6212,6 +6212,22 @@ test_that("A copy below a chain of subset names is kept on rename (#145)", {
   expect_equal(assay(es, "u"), assay(es, "raw")[2:3, 3:5])
 })
 
+test_that("A copy made from a subset that stores its own keeps it (#145)", {
+  es <- makeParentEs()
+  # s and u, made from "s", each store their own counts
+  ownS <- assay(es, "s") + 100
+  suppressMessages({
+    es <- setSubsetAssay(es, "s", ownS, "counts", unlink = TRUE)
+    ownU <- assay(es, "u") * 5
+    es <- setSubsetAssay(es, "u", ownU, "counts", unlink = TRUE)
+  })
+  assayNames(es) <- c("raw", "lc")
+  # u still finds counts through s, which keeps its own
+  expect_equal(subsetParent(es, "u"), list("s", "counts"))
+  expect_equal(assay(es, "u"), ownU)
+  expect_equal(assay(es, "s"), ownS)
+})
+
 test_that("A rename to an empty, NA or repeated name stops (#126)", {
   es <- makeParentEs()
   renamed <- es
