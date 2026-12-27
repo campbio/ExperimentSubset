@@ -51,9 +51,11 @@
 # "P/assay" where P sees that assay linked from the main object. A subset
 # that stores its own assay of that name, as dependents = "keep" leaves
 # it (#122), keeps reading it and its recorded parent, and now holds its
-# own parent data (ADR 0008). Subsets made from an altExp don't see the
-# main assays. A subset that would see an assay of its own, or of a
-# subset above it, in place of a renamed linked one is an error.
+# own parent data (ADR 0008); one made from subset P records "P/assay",
+# where it found its primary assay before (#145), while one without its
+# own copy keeps P and follows through it. Subsets made from an altExp
+# don't see the main assays. A subset that would see an assay of its own,
+# or of a subset above it, in place of a renamed linked one is an error.
 .followAssayRenames <- function(before, after) {
   newNames <- assayNames(after)
   if (subsetCount(before) > 0
@@ -88,7 +90,15 @@
     if (is.null(parent))
       next
     parts <- .splitQualified(parent)
-    bare <- parent %in% names(renamed)
+    # made from subset P: its primary assay, found through P, as "P/assay"
+    # (#145); one without a name can't be stored as its own copy
+    fromSubset <- parent %in% subsetNames(before)
+    if (fromSubset) {
+      parts <- c(parent, primary)
+      if (.isUnnamed(primary))
+        next
+    }
+    bare <- !fromSubset && parent %in% names(renamed)
     if (!bare && (is.null(parts) || !parts[2] %in% names(renamed)))
       next
     assayName <- if (bare) parent else parts[2]
@@ -97,9 +107,17 @@
         && !identical(.assayOwners(before, parts[1])[[assayName]], ""))
       next
     if (.ownsParent(before, name) || owners[assayName] %in% name) {
+      # its primary assay is no longer found through P under that name
+      if (fromSubset)
+        .subsets(after)[[name]] <- .copySubset(
+          subset, parentAssay = paste0(parent, "/", assayName)
+        )
       holding[name] <- assayName
       next
     }
+    # one without its own copy follows the rename through P
+    if (fromSubset)
+      next
     # matched by position, as [[ never finds "" or NA; of several such
     # names, the first is the assay a version that recorded the first
     # assay's name as the default parent meant (#137)
