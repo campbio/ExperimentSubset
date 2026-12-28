@@ -227,6 +227,11 @@ stops unless `dependents` says what happens to them (see
 The same holds when a subset's `altExp<-` or `altExps<-` removes an
 assay of an altExp it stores.
 
+Every assay of an altExp needs a name that is not empty or `NA`, with or
+without `subsetName`. An altExp with assays without names can't be
+added, and one saved with them can be stored again only with its assays
+unchanged, for example with new `colData` or under a new name.
+
 A subset can also be made from an altExp, with its own features, by
 `createSubset(altExp =)`; see
 [`createSubset`](https://campbio.github.io/ExperimentSubset/dev/reference/createSubset.md).

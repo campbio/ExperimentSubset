@@ -5,7 +5,11 @@ version of the package up to date: the class it extends updates the main
 object, and each subset is updated too. Since version 1.23.55, each
 subset records whether it was made from an altExp with
 `createSubset(altExp =)`; subsets of objects saved before then record
-that they weren't. Such objects also work without `updateObject()`.
+that they weren't. Since version 1.25.4, each subset also records
+whether it holds its own copy of the data it was made from, as
+`dependents = "keep"` leaves it; for objects saved before then, it is
+worked out from the subset's assay names. Such objects also work without
+`updateObject()`.
 
 ## Usage
 

@@ -5,7 +5,10 @@ extend, and keep the subsets of every object, with their own assays,
 rowData, colData, reducedDims and altExps. Subsets of the second and
 later objects are moved to where that object's columns (for `cbind`) or
 rows (for `rbind`) are in the result. Subset names must be unique across
-the objects, and differ from the assay names of all of them.
+the objects, and differ from the assay names of all of them, and from
+the parent of a subset in another object that stores its own copy of it,
+as after `dependents = "keep"` (see
+[`createSubset`](https://campbio.github.io/ExperimentSubset/dev/reference/createSubset.md)).
 
 `combineCols(x, ...)` and `combineRows(x, ...)` combine objects whose
 rows (for `combineCols`) or columns (for `combineRows`) differ, as for

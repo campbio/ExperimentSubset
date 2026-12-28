@@ -40,7 +40,8 @@ setSubsetExperiment(x, subsetName, value, unlink = FALSE, dependents = "error")
   An object of the main object's class (not a subclass or a parent
   class) with the subset's dimensions and the subset's row and column
   names, in the same order. A tool that drops rows or columns is
-  followed by `createSubset` instead.
+  followed by `createSubset` instead. Every assay of `value`, and of its
+  altExps, needs a name that is not empty or `NA`.
 
 - unlink:
 
@@ -76,9 +77,12 @@ only the assays and data that differ from a linked altExp, and a linked
 altExp missing from `value` stays linked. Everything else in `value`
 replaces the subset's own data: an own assay, reducedDim, altExp or
 column that `value` no longer has is removed from the subset; for an
-assay another subset was made from, see `dependents`. Nothing else is
-stored: not row ranges, row and column trees, spatial coordinates,
-images, `colPairs`, `rowPairs` or `mainExpName`.
+assay another subset was made from, see `dependents`. A subset that
+holds its own copy of the assay it was made from, once that is gone from
+its parent, such as one kept with `dependents = "keep"`, can't remove
+it: that is an error, and nothing is stored. Nothing else is stored: not
+row ranges, row and column trees, spatial coordinates, images,
+`colPairs`, `rowPairs` or `mainExpName`.
 
 ## Examples
 

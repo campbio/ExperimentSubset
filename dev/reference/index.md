@@ -156,7 +156,7 @@ SpatialExperiment, for a subset.
 - [`subsetSpatialData()`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetSpatialData.md)
   [`` `subsetSpatialData<-`() ``](https://campbio.github.io/ExperimentSubset/dev/reference/subsetSpatialData.md)
   [`spatialData(`*`<SubsetSpatialExperiment>`*`)`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetSpatialData.md)
-  : Deprecated: spatialData of subsets in ExperimentSubset objects
+  : Defunct: spatialData of subsets in ExperimentSubset objects
 
 ## Methods that take subsetName
 

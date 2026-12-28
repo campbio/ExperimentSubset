@@ -1,13 +1,14 @@
-# Deprecated: spatialData of subsets in ExperimentSubset objects
+# Defunct: spatialData of subsets in ExperimentSubset objects
 
-`subsetSpatialData()` and `spatialData(x, subsetName =)` are deprecated,
-and `subsetSpatialData<-` is defunct, because `spatialData()` and
+`subsetSpatialData()`, `spatialData(x, subsetName =)` and
+`subsetSpatialData<-` are defunct, because `spatialData()` and
 `spatialData<-` are deprecated in SpatialExperiment, which now keeps
 these columns in `colData`. Use `subsetColData(x, subsetName)` to get
 them, which returns all of the subset's colData columns, with
 `parentColData = TRUE` to include the main object's, and
 `colData(x, subsetName = "name")$column <- values` to add a column to a
-subset. The getters will be defunct in the next release.
+subset. `spatialData(x)` without `subsetName` is SpatialExperiment's
+method, unchanged.
 
 ## Usage
 
@@ -34,12 +35,11 @@ subsetSpatialData(x, subsetName) <- value
 
 - subsetName:
 
-  `character(1)` Name of the subset to set `spatialData` to.
+  Ignored: these are defunct.
 
 - parentSpatialData:
 
-  `logical(1)` Logical value indicating if parent spatialData should be
-  combined or not. Default `FALSE`.
+  Ignored: the getters are defunct.
 
 - value:
 
@@ -47,14 +47,13 @@ subsetSpatialData(x, subsetName) <- value
 
 - ...:
 
-  For `spatialData()`: `subsetName` and `parentSpatialData`, as for
-  `subsetSpatialData()`. Without `subsetName`, all arguments are passed
-  on to the `SpatialExperiment` method.
+  For `spatialData()`: with `subsetName`, ignored, as the method is
+  defunct. Without `subsetName`, all arguments are passed on to the
+  `SpatialExperiment` method.
 
 ## Value
 
-The `spatialData` from input object, with a deprecation warning. The
-setter fails with an error.
+None: these fail with an error.
 
 ## See also
 

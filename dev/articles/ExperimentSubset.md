@@ -797,7 +797,7 @@ Show the current condition of the `ExperimentSubset` object:
 43. `subsetSpatialCoords`
 44. `subsetSpatialCoords<-`
 45. `subsetImgData`
-46. `subsetSpatialData` (deprecated; use `subsetColData`)
+46. `subsetSpatialData` (defunct; use `subsetColData`)
 47. `subsetSpatialData<-` (defunct; use `colData` with `subsetName`)
 48. `subsetRowLinks`
 49. `subsetColLinks`
@@ -806,7 +806,7 @@ Show the current condition of the `ExperimentSubset` object:
 52. `subsetColTree`
 53. `subsetColTree<-`
 54. `spatialCoords`
-55. `spatialData` (deprecated with `subsetName`; use `subsetColData`)
+55. `spatialData` (defunct with `subsetName`; use `subsetColData`)
 56. `spatialData<-`
 57. `rowLinks`
 58. `colLinks`
@@ -889,13 +889,13 @@ and `metadata`.
 \
 [`sessionInfo`](https://rdrr.io/r/utils/sessionInfo.html)`(``)`
 
-    ## R version 4.6.1 (2026-06-24)
+    ## R Under development (unstable) (2026-12-23 r91149)
     ## Platform: x86_64-pc-linux-gnu
-    ## Running under: Ubuntu 24.04.5 LTS
+    ## Running under: Ubuntu 26.04.1 LTS
     ## 
     ## Matrix products: default
     ## BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-    ## LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+    ## LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
     ## 
     ## locale:
     ##  [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
@@ -913,34 +913,34 @@ and `metadata`.
     ## [8] base     
     ## 
     ## other attached packages:
-    ##  [1] ExperimentSubset_1.23.59        TreeSummarizedExperiment_2.22.0
-    ##  [3] Biostrings_2.82.0               XVector_0.54.0                 
-    ##  [5] SpatialExperiment_1.24.0        SingleCellExperiment_1.36.0    
-    ##  [7] SummarizedExperiment_1.44.0     Biobase_2.74.0                 
-    ##  [9] GenomicRanges_1.66.0            Seqinfo_1.4.0                  
-    ## [11] IRanges_2.48.0                  S4Vectors_0.52.0               
-    ## [13] BiocGenerics_0.60.0             generics_0.1.4                 
-    ## [15] MatrixGenerics_1.26.0           matrixStats_1.5.0              
-    ## [17] BiocStyle_2.42.0               
+    ##  [1] ExperimentSubset_1.25.6         TreeSummarizedExperiment_2.23.0
+    ##  [3] Biostrings_2.83.1               XVector_0.55.0                 
+    ##  [5] SpatialExperiment_1.25.0        SingleCellExperiment_1.37.1    
+    ##  [7] SummarizedExperiment_1.45.1     Biobase_2.75.1                 
+    ##  [9] GenomicRanges_1.67.0            Seqinfo_1.5.0                  
+    ## [11] IRanges_2.49.0                  S4Vectors_0.53.2               
+    ## [13] BiocGenerics_0.61.1             generics_0.1.4                 
+    ## [15] MatrixGenerics_1.27.0           matrixStats_1.6.0              
+    ## [17] BiocStyle_2.43.3               
     ## 
     ## loaded via a namespace (and not attached):
-    ##  [1] rjson_0.2.23        xfun_0.62           bslib_0.12.0       
-    ##  [4] htmlwidgets_1.6.4   lattice_0.23-1      yulab.utils_0.2.6  
-    ##  [7] vctrs_0.7.3         tools_4.6.1         parallel_4.6.1     
-    ## [10] tibble_3.3.1        pkgconfig_2.0.3     Matrix_1.7-6       
-    ## [13] desc_1.4.3          lifecycle_1.0.5     compiler_4.6.1     
-    ## [16] treeio_1.38.0       textshaping_1.0.5   codetools_0.2-20   
-    ## [19] htmltools_0.5.9     sass_0.4.10         lazyeval_0.2.3     
+    ##  [1] rjson_0.2.23        xfun_0.64           bslib_0.12.0       
+    ##  [4] htmlwidgets_1.6.4   lattice_0.23-1      yulab.utils_0.2.7  
+    ##  [7] vctrs_0.7.4         tools_4.7.0         parallel_4.7.0     
+    ## [10] tibble_3.3.1        pkgconfig_2.0.3     Matrix_1.7-8       
+    ## [13] desc_1.4.3          lifecycle_1.0.5     compiler_4.7.0     
+    ## [16] treeio_1.39.1       textshaping_1.1.0   codetools_0.2-20   
+    ## [19] htmltools_0.5.9     sass_0.5.0          lazyeval_0.2.3     
     ## [22] yaml_2.3.12         tidyr_1.3.2         pkgdown_2.2.1      
     ## [25] pillar_1.11.1       crayon_1.5.3        jquerylib_0.1.4    
-    ## [28] BiocParallel_1.48.0 DelayedArray_0.40.0 cachem_1.1.0       
-    ## [31] magick_2.9.1        abind_1.4-8         nlme_3.1-171       
-    ## [34] tidyselect_1.2.1    digest_0.6.39       purrr_1.2.2        
+    ## [28] BiocParallel_1.49.2 DelayedArray_0.41.0 cachem_1.1.0       
+    ## [31] magick_2.9.1        abind_1.4-8         nlme_3.1-173       
+    ## [34] tidyselect_1.2.1    digest_0.6.39       purrr_1.3.0        
     ## [37] dplyr_1.2.1         bookdown_0.48       fastmap_1.2.0      
-    ## [40] grid_4.6.1          cli_3.6.6           SparseArray_1.13.5 
-    ## [43] magrittr_2.0.5      S4Arrays_1.14.0     ape_5.8-1          
-    ## [46] rappdirs_0.3.4      rmarkdown_2.32      otel_0.2.0         
-    ## [49] ragg_1.5.2          evaluate_1.0.5      knitr_1.52         
-    ## [52] rlang_1.3.0         Rcpp_1.1.2          tidytree_0.4.9     
-    ## [55] glue_1.8.1          BiocManager_1.30.27 jsonlite_2.0.0     
-    ## [58] R6_2.6.1            systemfonts_1.3.2   fs_2.1.0
+    ## [40] grid_4.7.0          cli_3.6.6           SparseArray_1.15.0 
+    ## [43] magrittr_2.0.5      S4Arrays_1.15.5     ape_5.8-1          
+    ## [46] rmarkdown_2.33      otel_0.3.0          ragg_1.6.0         
+    ## [49] evaluate_1.0.5      knitr_1.53          rlang_1.3.0        
+    ## [52] Rcpp_1.1.2          tidytree_0.5.0      glue_1.8.1         
+    ## [55] BiocManager_1.30.28 jsonlite_2.1.0      R6_2.6.1           
+    ## [58] systemfonts_1.3.6   fs_2.1.0

@@ -5,7 +5,11 @@ including all available main assays, all subsets and the subset assays
 inside these subsets. This function also depicts how and in what order
 the subsets in the object are linked with their parents. Moreover, all
 supplementary data inside the subsets such as `reducedDims` and
-`altExps` are also displayed against each subset entry.
+`altExps` are also displayed against each subset entry. A parent marked
+`(own copy)`, such as `counts (own copy)`, is one that is gone from
+where the subset was made, while the subset holds its own copy of it, as
+`dependents = "keep"` leaves it (see
+[`removeSubset`](https://campbio.github.io/ExperimentSubset/dev/reference/removeSubset.md)).
 
 ## Usage
 

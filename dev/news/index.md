@@ -1,5 +1,235 @@
 # Changelog
 
+## ExperimentSubset 1.25.6 (2026-12-27)
+
+- Renaming a main assay, with `assayNames<-` or an `assays<-` that only
+  renames it, no longer changes what a subset made from another subset’s
+  name, such as `parentAssay = "s"`, reads when it stores its own copy
+  of its primary assay. Before, it silently switched to the renamed main
+  assay: after `setSubsetAssay(x, "u", value, "counts", unlink = TRUE)`
+  and renaming `"counts"` to `"raw"`, `assay(x, "u")` returned the main
+  `"raw"` at its positions instead of its own copy, and so did subsets
+  made from it. It now keeps its own copy, as subsets made from
+  `"counts"` or `"s/counts"` do (1.23.59), and records `"s/counts"` as
+  its parent, where it found that assay before the rename;
+  [`subsetSummary()`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetSummary.md)
+  shows `s/counts (own copy)`. A subset made from `"s"` without its own
+  copy is unchanged: it follows the rename through `s`. No other change
+  in results
+  ([\#145](https://github.com/campbio/ExperimentSubset/issues/145))
+
+## ExperimentSubset 1.25.5 (2026-12-13)
+
+- [`createSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/createSubset.md)
+  now refuses to name a new subset after the parent of a subset that
+  stores its own copy of it, once no assay or subset has that name, as
+  after `assay(x, "counts", dependents = "keep") <- NULL`,
+  `removeSubset(dependents = "keep")`, or renaming the main `"counts"`
+  while a subset stores its own: “‘subsetName’ must differ from
+  ‘counts’, which subset ‘s’ was made from and now stores its own copy
+  of.” Before, the new subset took that parent’s place, so `s` was read
+  as made from it: `assay(x, "s")` silently returned the new subset’s
+  values at its positions, padded with `NA`, instead of its own copy,
+  and
+  [`subsetParent()`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetParent.md)
+  listed the new subset. [`cbind()`](https://rdrr.io/r/base/cbind.html),
+  [`rbind()`](https://rdrr.io/r/base/cbind.html),
+  [`combineCols()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  and
+  [`combineRows()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  likewise stop when one object has a subset with that name: “‘counts’
+  is a subset in one object, and in another the parent that subset ‘s’
+  was made from and now stores its own copy of. Create the subset under
+  a different name before combining.” The name is free again once no
+  such subset is left. No other change in results
+  ([\#144](https://github.com/campbio/ExperimentSubset/issues/144))
+
+## ExperimentSubset 1.25.4 (2026-12-12)
+
+- A subset that holds its own copy of the data it was made from now
+  records that in a new slot of the internal `AssaySubset` class (ADR
+  0008). That covers subsets kept with `dependents = "keep"`, and those
+  that already stored their own copy, with `unlink`, when the assay they
+  were made from was removed or renamed. Before, nothing recorded it:
+  functions that follow parents worked it out from assay names, by
+  treating a subset that stores an assay named like its parent as its
+  own parent. They now read the slot. Two changes in behavior:
+  - [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)
+    now stops, with nothing changed, when its `value` lacks the assay
+    such a subset holds its own copy of: “Subset ‘s’ was made from
+    ‘counts’, which only it stores now. Keep ‘counts’ in ‘value’, or
+    remove the subset with removeSubset().” Before, the copy was
+    removed. The subset then lost its primary assay, so `assay(x, "s")`
+    stopped with “‘counts’ is not an assay of subset ‘s’.”, or, when
+    exactly one other subset stored an assay of that name, silently read
+    that subset’s copy at its own positions.
+  - [`subsetSummary()`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetSummary.md)
+    marks such a subset’s parent `(own copy)`, as in `counts (own copy)`
+    or `s/scaled (own copy) -> s -> counts`.
+
+  No other change in results. Objects saved before this work as they
+  are, with the same results, and
+  [`updateObject()`](https://rdrr.io/pkg/BiocGenerics/man/updateObject.html)
+  adds the slot
+  ([\#128](https://github.com/campbio/ExperimentSubset/issues/128))
+
+## ExperimentSubset 1.25.3 (2026-12-06)
+
+- [`subsetSpatialData()`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetSpatialData.md)
+  and `spatialData(x, subsetName = )`, deprecated since 1.23.24, are now
+  defunct, as
+  [`spatialData()`](https://rdrr.io/pkg/SpatialExperiment/man/SpatialExperiment-methods.html)
+  is deprecated in SpatialExperiment, which keeps these columns in
+  colData. They fail with an error saying to use
+  `subsetColData(x, subsetName)` instead, which returns all of the
+  subset’s colData columns, with `parentColData = TRUE` to include the
+  main object’s. As for `subsetSpatialData<-`, the error comes before
+  any check of `subsetName`, so a subset that doesn’t exist, or a
+  `subsetName` such as `NULL` or `NA`, gives this error too, instead of
+  “does not exist” or “‘subsetName’ must be one subset name”.
+  `spatialData(x)` on the main object is unchanged. These functions will
+  be removed in the next release. No other change in results
+  ([\#71](https://github.com/campbio/ExperimentSubset/issues/71))
+
+## ExperimentSubset 1.25.2 (2026-12-05)
+
+- Reading the altExps of a subset in an object saved before 1.24.0, such
+  as with 1.22.0, no longer fails with “’’ not in names(assays())” when
+  the subset stores an altExp under the name of one of the main
+  object’s, with the same class and features, and one of its assays has
+  no name. This failed from 1.24.0 on, in
+  [`altExp()`](https://rdrr.io/pkg/SingleCellExperiment/man/altExps.html),
+  [`altExps()`](https://rdrr.io/pkg/SingleCellExperiment/man/altExps.html)
+  and
+  [`getSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/getSubsetExperiment.md)
+  with `subsetName`, and when storing any altExp in that subset. Since
+  an assay without a name can’t be matched by name, the subset now sees
+  that altExp whole, as in 1.22.0, rather than adding its assays to the
+  main altExp’s, and keeps it whole when its altExps are stored again;
+  so do the subsets made from it, including those made from that altExp
+  with `createSubset(altExp =)`. Results change in two cases that didn’t
+  fail before: when the stored altExp has no assay names at all, these
+  subsets now see its assays, as in 1.22.0, instead of the main
+  altExp’s; and giving the main altExp other rows, or removing it, no
+  longer drops such an altExp with the warning “Dropped what subset ‘s’
+  stored in altExp ‘ADT’”. No other change in results
+  ([\#140](https://github.com/campbio/ExperimentSubset/issues/140))
+
+## ExperimentSubset 1.25.1 (2026-12-04)
+
+- Development version for Bioconductor 3.25. The 1.24.0 release
+  (Bioconductor 3.24) was made from 1.23.50, so the changes listed under
+  1.23.51 to 1.23.62 below aren’t in it. No change in results
+
+## ExperimentSubset 1.23.62 (2026-11-27)
+
+- `removeSubset(dependents = "keep")` now works when the subset made
+  from the removed one sees an altExp with an assay without a name, as
+  in objects saved before 1.23.60. Before, it stopped with “altExp ‘ADT’
+  has assays without names, so changes to its assays can’t be stored.
+  Name them with assayNames\<- first.” when the removed subset stored
+  assays of that altExp. The kept subset now stores what it saw of the
+  removed subset’s part, such as its own `"clr"`, and keeps seeing the
+  altExp’s other assays linked, as when every assay has a name; if the
+  assays without names differ from those it sees linked, it stores the
+  whole altExp. `altExp<-` on a subset still stops on changes to such an
+  altExp’s assays
+  ([\#121](https://github.com/campbio/ExperimentSubset/issues/121)). No
+  change in results where it worked before
+  ([\#135](https://github.com/campbio/ExperimentSubset/issues/135))
+- `removeSubset(dependents = "keep")` now says “Subset ‘t’ now stores
+  its own unnamed assay of altExp ‘HTO’.” for the assays without names
+  of an altExp the kept subset now stores, instead of naming them
+  `'HTO/'` or `'HTO/NA'`. No change in results
+  ([\#136](https://github.com/campbio/ExperimentSubset/issues/136))
+- Naming a main assay without a name, with `assayNames<-`, now renames
+  the parent of the subsets made from it, as for any other rename
+  (1.23.59), so they read it again; as there, a subset that stores its
+  own assay of the new name stops it with “Subset ‘s’ already stores an
+  assay called ‘counts’. Rename it first.” Before, it failed with
+  “subscript out of bounds”. Such a subset, in an object saved by a
+  version that recorded the first assay’s empty name as the default
+  parent, can’t read its parent until then:
+  [`assay()`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)
+  and
+  [`createSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/createSubset.md)
+  now stop with “Subset ‘s’ was made from a main assay without a name.
+  Name it with assayNames\<- first.” instead of “’’ is not an assay of
+  subset ‘s’.”, and
+  [`getSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/getSubsetExperiment.md)
+  leaves the assay out, as for a subset whose parent is gone. No change
+  in results
+  ([\#137](https://github.com/campbio/ExperimentSubset/issues/137))
+- `altExp<-` and `altExps<-` with `subsetName`, and
+  [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md),
+  replacing an altExp with one of other rows, no longer fail with
+  “missing value where TRUE/FALSE needed” when the altExp they replace
+  has an assay without a name, as in objects saved before 1.23.60. As
+  subsets find assays by name, `unlink` covers only the assays with
+  names. No change in results where it worked before
+  ([\#135](https://github.com/campbio/ExperimentSubset/issues/135))
+
+## ExperimentSubset 1.23.61 (2026-11-27)
+
+- Subsets of an object saved before 1.23.60 whose main assays, or the
+  assays of an altExp that a subset was made from, include one without a
+  name no longer see that assay, as subsets find assays by name. Before,
+  `subsetAssayNames(x, subsetName)` listed it as `""` or `NA`, and
+  [`getSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/getSubsetExperiment.md),
+  [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)
+  and `removeSubset(dependents = "keep")`, when the removed subset had a
+  subset made from it, stopped with “subscript out of bounds”. The
+  unnamed assay stays in the main object or altExp, unchanged. No change
+  in results for objects whose assays all have names
+  ([\#134](https://github.com/campbio/ExperimentSubset/issues/134))
+
+## ExperimentSubset 1.23.60 (2026-11-25)
+
+- Every assay now needs a name, on every path that adds one, not only in
+  [`ExperimentSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/ExperimentSubset.md).
+  This is a change in behavior: code that worked before now stops.
+  `assays<-` and `assay(x, i) <-` with a position, such as
+  `assays(x) <- list(counts = m, m)` or `assay(x, 2) <- m`, stop with
+  “Assays without names are not supported. Name every assay, with
+  assayNames\<- or assay(x,”name”) \<- value.”
+  [`ExperimentSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/ExperimentSubset.md)
+  also checks the assays of the input’s altExps, and `altExp<-` and
+  `altExps<-`, with or without `subsetName`, and
+  [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)
+  check those of a new altExp: “altExp ‘HTO’ has assays without names.
+  Name them with assayNames\<- first.” Replacing an altExp that the
+  object or subset already has, with assays without names, stops with
+  the message from 1.23.56, “altExp ‘HTO’ has assays without names, so
+  changes to its assays can’t be stored. Name them with assayNames\<-
+  first.” Before, all of these were accepted, leaving assays that can’t
+  be found by name. An `NA` name now counts as no name, here and in
+  [`ExperimentSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/ExperimentSubset.md),
+  which accepted it before.
+  [`combineCols()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  and
+  [`combineRows()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  check the altExps of inputs that aren’t ExperimentSubset objects.
+  Objects saved with assays without names keep working until their
+  assays change: storing them unchanged, for example an altExp with new
+  `colData` or under a new name, and combining them, still works, while
+  renaming a main assay, which is a change, stops until every assay has
+  a name.
+  [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)
+  with a `value` that has assays without names now stops with “Assays
+  without names are not supported. Name every assay of ‘value’ with
+  assayNames\<- first.” Before, with no assay names at all, it removed
+  the subset’s own assays and stored nothing, with no error, and with
+  some names missing it failed with “‘subsetAssayName’ must be a single,
+  non-empty character string.”
+  ([\#132](https://github.com/campbio/ExperimentSubset/issues/132)).
+  Also, `assays(x) <- list(m)` no longer fails with “attempt to set an
+  attribute on NULL”; it stops with the new message. No change in
+  results, except that
+  [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)
+  no longer drops a subset’s own assays as described
+  ([\#124](https://github.com/campbio/ExperimentSubset/issues/124),
+  [\#132](https://github.com/campbio/ExperimentSubset/issues/132))
+
 ## ExperimentSubset 1.23.59 (2026-11-25)
 
 - Renaming main assays, with `assayNames<-` or an `assays<-` that only

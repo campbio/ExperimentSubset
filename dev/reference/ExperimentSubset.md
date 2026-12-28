@@ -6,7 +6,8 @@ This constructor function sets up an `ExperimentSubset` object from a
 `SpatialExperiment` object, or from a named `list` of assay matrices. A
 subset can also be created directly by passing a named `list` to the
 `subset` parameter, with elements named `subsetName`, `rows`, `cols` and
-`parentAssay`.
+`parentAssay`. Assays are found by name, so every assay of `x`, and of
+its altExps, needs a name that is not empty or `NA`.
 
 ## Usage
 

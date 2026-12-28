@@ -38,6 +38,11 @@ of a subset, or the name of an assay that a subset seeing it, or a
 subset that one was made from, stores itself. While subsets exist, a
 rename can't give main assays names that are empty, `NA` or used twice.
 
+Every main assay needs a name that is not empty or `NA`: `assays<-`, and
+`assay(x, i) <-` with a position, stop if any assay would be left
+without one. An object saved with such assays works until its assays
+change.
+
 ## Usage
 
 ``` r

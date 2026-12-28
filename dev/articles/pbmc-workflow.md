@@ -61,10 +61,13 @@ and for every antibody.
 [`library`](https://rdrr.io/r/base/library.html)`(``DropletTestFiles``)`\
 \
 `# download both matrices (cached after the first time)`\
-`rawFile`` ``<-`` `[`getTestFile`](https://rdrr.io/pkg/DropletTestFiles/man/listTestFiles.html)`(``"tenx-3.1.0-5k_pbmc_protein_v3/1.0.0/raw.tar.gz"``)`\
+`rawFile`` ``<-`` `[`getTestFile`](https://rdrr.io/pkg/DropletTestFiles/man/listTestFiles.html)`(``"tenx-3.1.0-5k_pbmc_protein_v3/1.0.0/raw.tar.gz"``)`
+
+\
 `filteredFile`` ``<-`` `[`getTestFile`](https://rdrr.io/pkg/DropletTestFiles/man/listTestFiles.html)`(`\
 `  ``"tenx-3.1.0-5k_pbmc_protein_v3/1.0.0/filtered.tar.gz"`\
-`)`\
+`)`
+
 \
 `# unpack them into a temporary folder`\
 `dataFolder`` ``<-`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(`[`tempdir`](https://rdrr.io/r/base/tempfile.html)`(``)``, ``"pbmc5k"``)`\
@@ -363,22 +366,22 @@ colData columns.
 ## Removing ambient RNA
 
 *Direct style.* decontX’s
-[`decontX()`](https://rdrr.io/pkg/decontX/man/decontX.html) estimates
-how much of each cell’s counts comes from ambient RNA, the free-floating
-RNA in every droplet, and removes it. It estimates the ambient profile
-from the cells themselves. Like
+[`decontX()`](https://campbio.github.io/decontX/reference/decontX.html)
+estimates how much of each cell’s counts comes from ambient RNA, the
+free-floating RNA in every droplet, and removes it. It estimates the
+ambient profile from the cells themselves. Like
 [`runCellQC()`](https://rdrr.io/pkg/singleCellTK/man/runCellQC.html),
-[`decontX()`](https://rdrr.io/pkg/decontX/man/decontX.html) sets its own
-seed by default.
+[`decontX()`](https://campbio.github.io/decontX/reference/decontX.html)
+sets its own seed by default.
 
 \
-[`library`](https://rdrr.io/r/base/library.html)`(`[`decontX`](https://github.com/campbio/decontX)`)`\
+[`library`](https://rdrr.io/r/base/library.html)`(`[`decontX`](https://campbio.github.io/decontX/)`)`\
 \
 `# counts of the cells`\
 `cellCounts`` ``<-`` `[`assay`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, ``"filtered"``)`\
 \
 `# estimate and remove the ambient RNA`\
-`decontamination`` ``<-`` `[`decontX`](https://rdrr.io/pkg/decontX/man/decontX.html)`(``cellCounts``)`
+`decontamination`` ``<-`` `[`decontX`](https://campbio.github.io/decontX/reference/decontX.html)`(``cellCounts``)`
 
 The decontaminated counts become an assay of the `filtered` subset, and
 the estimated contamination becomes a colData column.
@@ -577,11 +580,12 @@ type](pbmc-workflow_files/figure-html/plot-clean-1.png)
 
 *Direct style.* Antibody counts have a background too: antibodies that
 float free in the droplet or bind where they shouldn’t. decontX’s
-[`decontPro()`](https://rdrr.io/pkg/decontX/man/decontPro.html)
+[`decontPro()`](https://campbio.github.io/decontX/reference/decontPro.html)
 estimates the background of each antibody in each cell and removes it.
 It needs a cell type for each cell, for which we use the RNA clusters,
 numbered from 1 as
-[`decontPro()`](https://rdrr.io/pkg/decontX/man/decontPro.html) expects.
+[`decontPro()`](https://campbio.github.io/decontX/reference/decontPro.html)
+expects.
 
 \
 `# the antibody counts of the clean cells, still read from the main object`\
@@ -592,13 +596,13 @@ numbered from 1 as
 `clusterFactor`` ``<-`` `[`factor`](https://rdrr.io/r/base/factor.html)`(``clusters``$``membership``)`\
 `cellTypes`` ``<-`` `[`as.integer`](https://rdrr.io/r/base/integer.html)`(``clusterFactor``)`
 
-[`decontPro()`](https://rdrr.io/pkg/decontX/man/decontPro.html) can also
-learn the background from droplets that hold no cell: it uses each
-antibody’s share of their counts. The main object has every droplet, so
-they are at hand: we use the droplets that neither Cell Ranger nor
-emptyDrops called as cells but that have some antibody counts. Droplets
-that only one of them calls may hold a cell, whose antibodies aren’t
-background.
+[`decontPro()`](https://campbio.github.io/decontX/reference/decontPro.html)
+can also learn the background from droplets that hold no cell: it uses
+each antibody’s share of their counts. The main object has every
+droplet, so they are at hand: we use the droplets that neither Cell
+Ranger nor emptyDrops called as cells but that have some antibody
+counts. Droplets that only one of them calls may hold a cell, whose
+antibodies aren’t background.
 
 \
 `# the antibody counts of every droplet, and each droplet's total`\
@@ -616,14 +620,14 @@ background.
 \
 `ambientCounts`` ``<-`` ``allAdtCounts``[``, ``isAmbient``]`
 
-[`decontPro()`](https://rdrr.io/pkg/decontX/man/decontPro.html) fits a
-model to the counts of the clean cells, which takes a few minutes and
-prints its progress, hidden here. It sets its own seed, so the results
-are the same on every run.
+[`decontPro()`](https://campbio.github.io/decontX/reference/decontPro.html)
+fits a model to the counts of the clean cells, which takes a few minutes
+and prints its progress, hidden here. It sets its own seed, so the
+results are the same on every run.
 
 \
 `# estimate and remove the background of each antibody in each cell`\
-`proteinDecontamination`` ``<-`` `[`decontPro`](https://rdrr.io/pkg/decontX/man/decontPro.html)`(``cleanAdtCounts``, ``cellTypes``,`\
+`proteinDecontamination`` ``<-`` `[`decontPro`](https://campbio.github.io/decontX/reference/decontPro.html)`(``cleanAdtCounts``, ``cellTypes``,`\
 `                                    ambient_counts ``=`` ``ambientCounts``)`\
 \
 `# the decontaminated counts, with the antibody and cell names`\
@@ -715,9 +719,9 @@ type](pbmc-workflow_files/figure-html/plot-protein-1.png)
 [`tapply`](https://rdrr.io/r/base/tapply.html)`(``cd3``, ``cleanProtein``$``label``, ``median``)`
 
     ##         B cells    CD4+ T cells    CD8+ T cells Dendritic cells       Monocytes 
-    ##     -0.21100149      5.80974283      5.52746881      1.43082349     -0.09437538 
+    ##      0.08097056      4.72493570      4.57484445      1.22730477      0.14808412 
     ##        NK cells         T cells 
-    ##      0.10469913      5.27590801
+    ##      0.27810616      4.55136394
 
 CD3 is high in all three T-cell labels and near zero in B cells and
 monocytes, and CD4+ T cells carry CD4 but not CD8a. The cells labelled
@@ -864,11 +868,11 @@ subtype](pbmc-workflow_files/figure-html/plot-tcells-1.png)
 
 ## Removing ambient protein in the T cells alone
 
-[`decontPro()`](https://rdrr.io/pkg/decontX/man/decontPro.html) fits
-each antibody’s background and its true signal to the cell types it is
-given. The T cells now have clusters of their own, finer than the clean
-cells’ clusters, so we run it again on the T cells alone, with those
-clusters and the same ambient droplets.
+[`decontPro()`](https://campbio.github.io/decontX/reference/decontPro.html)
+fits each antibody’s background and its true signal to the cell types it
+is given. The T cells now have clusters of their own, finer than the
+clean cells’ clusters, so we run it again on the T cells alone, with
+those clusters and the same ambient droplets.
 
 \
 `# the T cells' antibody counts, and their clusters numbered from 1`\
@@ -878,7 +882,7 @@ clusters and the same ambient droplets.
 `tcellTypes`` ``<-`` `[`as.integer`](https://rdrr.io/r/base/integer.html)`(``tcellClusterFactor``)`\
 \
 `# estimate and remove the background, on the T cells only`\
-`tcellProteinDecontamination`` ``<-`` `[`decontPro`](https://rdrr.io/pkg/decontX/man/decontPro.html)`(``tcellAdtCounts``, ``tcellTypes``,`\
+`tcellProteinDecontamination`` ``<-`` `[`decontPro`](https://campbio.github.io/decontX/reference/decontPro.html)`(``tcellAdtCounts``, ``tcellTypes``,`\
 `                                         ambient_counts ``=`` ``ambientCounts``)`\
 `tcellDecontaminatedAdt`` ``<-`\
 `  ``tcellProteinDecontamination``$``decontaminated_counts`\
@@ -1029,13 +1033,13 @@ are named after the methods.
 \
 [`sessionInfo`](https://rdrr.io/r/utils/sessionInfo.html)`(``)`
 
-    ## R version 4.6.1 (2026-06-24)
+    ## R Under development (unstable) (2026-12-23 r91149)
     ## Platform: x86_64-pc-linux-gnu
-    ## Running under: Ubuntu 24.04.5 LTS
+    ## Running under: Ubuntu 26.04.1 LTS
     ## 
     ## Matrix products: default
     ## BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-    ## LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+    ## LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
     ## 
     ## locale:
     ##  [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
@@ -1053,109 +1057,109 @@ are named after the methods.
     ## [8] base     
     ## 
     ## other attached packages:
-    ##  [1] scater_1.42.0                   ggplot2_4.0.4                  
-    ##  [3] celldex_1.23.0                  SingleR_2.16.0                 
-    ##  [5] scrapper_1.8.0                  decontX_1.12.0                 
-    ##  [7] singleCellTK_2.24.0             DelayedArray_0.40.0            
-    ##  [9] SparseArray_1.13.5              S4Arrays_1.14.0                
-    ## [11] abind_1.4-8                     Matrix_1.7-6                   
-    ## [13] ExperimentSubset_1.23.59        TreeSummarizedExperiment_2.22.0
-    ## [15] Biostrings_2.82.0               XVector_0.54.0                 
-    ## [17] SpatialExperiment_1.24.0        scuttle_1.24.0                 
-    ## [19] DropletUtils_1.34.0             SingleCellExperiment_1.36.0    
-    ## [21] SummarizedExperiment_1.44.0     Biobase_2.74.0                 
-    ## [23] GenomicRanges_1.66.0            Seqinfo_1.4.0                  
-    ## [25] IRanges_2.48.0                  S4Vectors_0.52.0               
-    ## [27] BiocGenerics_0.60.0             generics_0.1.4                 
-    ## [29] MatrixGenerics_1.26.0           matrixStats_1.5.0              
-    ## [31] DropletTestFiles_1.23.0        
+    ##  [1] scater_1.43.0                   ggplot2_4.0.5                  
+    ##  [3] celldex_1.25.0                  SingleR_2.17.0                 
+    ##  [5] scrapper_1.9.2                  decontX_1.13.5                 
+    ##  [7] singleCellTK_2.25.1             DelayedArray_0.41.0            
+    ##  [9] SparseArray_1.15.0              S4Arrays_1.15.5                
+    ## [11] abind_1.4-8                     Matrix_1.7-8                   
+    ## [13] ExperimentSubset_1.25.6         TreeSummarizedExperiment_2.23.0
+    ## [15] Biostrings_2.83.1               XVector_0.55.0                 
+    ## [17] SpatialExperiment_1.25.0        scuttle_1.25.0                 
+    ## [19] DropletUtils_1.35.0             SingleCellExperiment_1.37.1    
+    ## [21] SummarizedExperiment_1.45.1     Biobase_2.75.1                 
+    ## [23] GenomicRanges_1.67.0            Seqinfo_1.5.0                  
+    ## [25] IRanges_2.49.0                  S4Vectors_0.53.2               
+    ## [27] BiocGenerics_0.61.1             generics_0.1.4                 
+    ## [29] MatrixGenerics_1.27.0           matrixStats_1.6.0              
+    ## [31] DropletTestFiles_1.25.0        
     ## 
     ## loaded via a namespace (and not attached):
     ##   [1] fs_2.1.0                  bitops_1.1-0             
     ##   [3] httr_1.4.9                RColorBrewer_1.1-3       
-    ##   [5] doParallel_1.0.17         alabaster.base_1.14.0    
-    ##   [7] tools_4.6.1               R6_2.6.1                 
-    ##   [9] HDF5Array_1.41.6          lazyeval_0.2.3           
-    ##  [11] rhdf5filters_1.26.0       GetoptLong_1.1.1         
+    ##   [5] doParallel_1.0.17         alabaster.base_1.15.0    
+    ##   [7] tools_4.7.0               R6_2.6.1                 
+    ##   [9] HDF5Array_1.43.2          lazyeval_0.2.3           
+    ##  [11] rhdf5filters_1.27.0       GetoptLong_1.1.1         
     ##  [13] sp_2.2-4                  withr_3.0.3              
-    ##  [15] gridExtra_2.3.1           progressr_1.1.0          
-    ##  [17] cli_3.6.6                 textshaping_1.0.5        
-    ##  [19] labeling_0.4.3            alabaster.se_1.14.0      
-    ##  [21] eds_1.16.0                sass_0.4.10              
-    ##  [23] S7_1.0.0                  QuickJSR_1.11.0          
-    ##  [25] pkgdown_2.2.1             Rsamtools_2.30.0         
-    ##  [27] systemfonts_1.3.2         yulab.utils_0.2.6        
-    ##  [29] StanHeaders_2.39.1.1      dbscan_1.3.0             
+    ##  [15] gridExtra_2.3.1           progressr_1.2.0          
+    ##  [17] cli_3.6.6                 textshaping_1.1.0        
+    ##  [19] labeling_0.4.3            alabaster.se_1.15.0      
+    ##  [21] eds_1.17.0                sass_0.5.0               
+    ##  [23] S7_1.0.1                  QuickJSR_1.11.0          
+    ##  [25] pkgdown_2.2.1             Rsamtools_2.31.1         
+    ##  [27] systemfonts_1.3.6         yulab.utils_0.2.7        
+    ##  [29] StanHeaders_2.39.2        dbscan_1.3.1             
     ##  [31] R.utils_2.13.0            parallelly_1.50.0        
-    ##  [33] limma_4.0.0               RSQLite_3.53.3           
-    ##  [35] shape_1.4.6.1             BiocIO_1.24.0            
+    ##  [33] limma_4.1.5               RSQLite_3.54.1           
+    ##  [35] shape_1.4.6.1             BiocIO_1.25.0            
     ##  [37] combinat_0.0-9            dplyr_1.2.1              
     ##  [39] inline_0.3.21             loo_2.10.1               
     ##  [41] ggbeeswarm_0.7.3          R.methodsS3_1.8.2        
     ##  [43] lifecycle_1.0.5           yaml_2.3.12              
-    ##  [45] edgeR_5.0.0               rhdf5_2.58.0             
-    ##  [47] BiocFileCache_3.4.0       grid_4.6.1               
+    ##  [45] edgeR_5.1.3               rhdf5_2.59.6             
+    ##  [47] BiocFileCache_3.5.0       grid_4.7.0               
     ##  [49] blob_1.3.0                dqrng_0.4.1              
-    ##  [51] ExperimentHub_3.4.0       crayon_1.5.3             
+    ##  [51] ExperimentHub_3.5.0       crayon_1.5.3             
     ##  [53] lattice_0.23-1            cowplot_1.2.0            
-    ##  [55] beachmat_2.30.0           cigarillo_1.4.0          
-    ##  [57] annotate_1.92.0           KEGGREST_1.54.0          
+    ##  [55] beachmat_2.31.2           cigarillo_1.5.0          
+    ##  [57] annotate_1.93.0           KEGGREST_1.55.0          
     ##  [59] magick_2.9.1              pillar_1.11.1            
-    ##  [61] knitr_1.52                ComplexHeatmap_2.30.0    
+    ##  [61] knitr_1.53                ComplexHeatmap_2.31.1    
     ##  [63] rjson_0.2.23              xgboost_3.2.1.1          
     ##  [65] future.apply_1.21.0       codetools_0.2-20         
     ##  [67] glue_1.8.1                V8_8.3.0                 
-    ##  [69] data.table_1.18.6.1       gypsum_1.10.0            
-    ##  [71] spam_2.11-4               vctrs_0.7.3              
-    ##  [73] png_0.1-9                 treeio_1.38.0            
+    ##  [69] data.table_1.18.6.1       gypsum_1.11.0            
+    ##  [71] spam_2.11-4               vctrs_0.7.4              
+    ##  [73] png_0.1-9                 treeio_1.39.1            
     ##  [75] gtable_0.3.6              cachem_1.1.0             
-    ##  [77] xfun_0.62                 GSVAdata_1.49.2          
-    ##  [79] iterators_1.0.14          statmod_1.5.2            
-    ##  [81] bluster_1.24.0            nlme_3.1-171             
-    ##  [83] bit64_4.8.6               alabaster.ranges_1.14.0  
-    ##  [85] filelock_1.0.3            rstan_2.32.7             
-    ##  [87] GenomeInfoDb_1.50.0       bslib_0.12.0             
+    ##  [77] xfun_0.64                 GSVAdata_1.51.0          
+    ##  [79] iterators_1.0.14          statmod_1.5.3            
+    ##  [81] bluster_1.25.1            nlme_3.1-173             
+    ##  [83] bit64_4.8.6               alabaster.ranges_1.15.1  
+    ##  [85] filelock_1.0.3            rstan_2.39.1             
+    ##  [87] GenomeInfoDb_1.51.0       bslib_0.12.0             
     ##  [89] irlba_2.4.1               vipor_0.4.7              
-    ##  [91] otel_0.2.0                colorspace_2.1-4         
-    ##  [93] DBI_1.3.0                 tidyselect_1.2.1         
-    ##  [95] bit_4.6.0                 compiler_4.6.1           
-    ##  [97] curl_8.1.0                httr2_1.3.0              
-    ##  [99] graph_1.92.0              BiocNeighbors_2.8.0      
-    ## [101] h5mread_1.5.7             desc_1.4.3               
-    ## [103] rtracklayer_1.73.0        scales_1.4.0             
+    ##  [91] otel_0.3.0                colorspace_2.1-4         
+    ##  [93] DBI_1.4.0                 tidyselect_1.2.1         
+    ##  [95] bit_4.6.0                 compiler_4.7.0           
+    ##  [97] curl_8.3.0                httr2_1.3.0              
+    ##  [99] graph_1.93.0              BiocNeighbors_2.9.1      
+    ## [101] h5mread_1.7.1             desc_1.4.3               
+    ## [103] rtracklayer_1.75.1        scales_1.4.0             
     ## [105] rappdirs_0.3.4            stringr_1.6.0            
-    ## [107] digest_0.6.39             alabaster.matrix_1.14.0  
-    ## [109] rmarkdown_2.32            htmltools_0.5.9          
-    ## [111] pkgconfig_2.0.3           sparseMatrixStats_1.26.0 
-    ## [113] dbplyr_2.6.0              fastmap_1.2.0            
+    ## [107] digest_0.6.39             alabaster.matrix_1.15.1  
+    ## [109] rmarkdown_2.33            htmltools_0.5.9          
+    ## [111] pkgconfig_2.0.3           sparseMatrixStats_1.27.0 
+    ## [113] dbplyr_2.6.1              fastmap_1.2.0            
     ## [115] rlang_1.3.0               GlobalOptions_0.1.4      
-    ## [117] htmlwidgets_1.6.4         UCSC.utils_1.10.0        
-    ## [119] DelayedMatrixStats_1.36.0 farver_2.1.2             
-    ## [121] jquerylib_0.1.4           jsonlite_2.0.0           
-    ## [123] BiocParallel_1.48.0       R.oo_1.27.1              
-    ## [125] BiocSingular_1.30.0       RCurl_1.98-1.20          
+    ## [117] htmlwidgets_1.6.4         UCSC.utils_1.11.1        
+    ## [119] DelayedMatrixStats_1.37.0 farver_2.1.2             
+    ## [121] jquerylib_0.1.4           jsonlite_2.1.0           
+    ## [123] BiocParallel_1.49.2       R.oo_1.27.1              
+    ## [125] BiocSingular_1.31.0       RCurl_1.98-1.20          
     ## [127] magrittr_2.0.5            dotCall64_1.2            
-    ## [129] Rhdf5lib_2.2.0            Rcpp_1.1.2               
+    ## [129] Rhdf5lib_2.3.0            Rcpp_1.1.2               
     ## [131] ape_5.8-1                 viridis_0.6.5            
-    ## [133] reticulate_1.47.0         alabaster.schemas_1.14.0 
+    ## [133] reticulate_1.48.0         alabaster.schemas_1.15.0 
     ## [135] stringi_1.8.9             MCMCprecision_0.4.2      
-    ## [137] MASS_7.3-66               AnnotationHub_4.4.0      
+    ## [137] MASS_7.3-66               AnnotationHub_4.5.1      
     ## [139] plyr_1.8.9                pkgbuild_1.4.8           
-    ## [141] parallel_4.6.1            listenv_1.1.0            
-    ## [143] ggrepel_0.9.8             scDblFinder_1.28.0       
+    ## [141] parallel_4.7.0            listenv_1.2.0            
+    ## [143] ggrepel_0.9.8             scDblFinder_1.29.1       
     ## [145] circlize_0.4.18           igraph_2.3.4             
-    ## [147] reshape2_1.4.5            ScaledMatrix_1.22.0      
-    ## [149] rstantools_2.7.1          BiocVersion_3.24.0       
+    ## [147] reshape2_1.4.5            ScaledMatrix_1.23.0      
+    ## [149] rstantools_2.7.1          BiocVersion_3.25.1       
     ## [151] XML_3.99-0.25             evaluate_1.0.5           
-    ## [153] SeuratObject_5.4.0        RcppParallel_6.2.1       
-    ## [155] BiocManager_1.30.27       foreach_1.5.2            
-    ## [157] tidyr_1.3.2               purrr_1.2.2              
-    ## [159] future_1.82.0             clue_0.3-68              
-    ## [161] BiocBaseUtils_1.16.0      rsvd_2.0.0               
+    ## [153] SeuratObject_5.4.0        RcppParallel_6.2.2       
+    ## [155] BiocManager_1.30.28       foreach_1.5.2            
+    ## [157] tidyr_1.3.2               purrr_1.3.0              
+    ## [159] future_1.83.0             clue_0.3-69              
+    ## [161] BiocBaseUtils_1.17.0      rsvd_2.0.0               
     ## [163] xtable_1.8-8              restfulr_0.0.17          
-    ## [165] tidytree_0.4.9            viridisLite_0.4.3        
-    ## [167] ragg_1.5.2                tibble_3.3.1             
+    ## [165] tidytree_0.5.0            viridisLite_0.4.3        
+    ## [167] ragg_1.6.0                tibble_3.3.1             
     ## [169] memoise_2.0.1             beeswarm_0.4.0           
-    ## [171] AnnotationDbi_1.75.2      GenomicAlignments_1.50.0 
-    ## [173] cluster_2.1.8.3           globals_0.20.0           
-    ## [175] GSEABase_1.75.0
+    ## [171] AnnotationDbi_1.77.1      GenomicAlignments_1.51.1 
+    ## [173] cluster_2.1.8.3           globals_0.21.0           
+    ## [175] GSEABase_1.77.2

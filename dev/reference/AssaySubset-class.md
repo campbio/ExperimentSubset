@@ -30,3 +30,9 @@ Used inside the `Subset*` classes; not for direct use.
   `character(1)` or `NULL`. For a subset made with
   `createSubset(altExp =)`, the name of the altExp whose features its
   rows index; `NULL` for other subsets (ADR 0007).
+
+- `ownsParent`:
+
+  `logical(1)`. `TRUE` when the subset stores, as its own assay, the
+  data its `parentAssay` names, as that data is gone from where
+  `parentAssay` points; `NA` when not recorded (ADR 0008).

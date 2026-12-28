@@ -43,7 +43,11 @@ createSubset(x, subsetName, rows = NULL, cols = NULL, parentAssay = NULL, altExp
 
 - subsetName:
 
-  `character(1)` Specify the name of the subset to create.
+  `character(1)` Specify the name of the subset to create. It must
+  differ from the names of existing subsets and assays, and from the
+  parent of a subset that now stores its own copy of it, once no assay
+  or subset has that name, as after the assay or subset it was made from
+  was removed with `dependents = "keep"`.
 
 - rows:
 

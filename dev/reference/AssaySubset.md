@@ -12,7 +12,8 @@ AssaySubset(
   colIndices = NULL,
   parentAssay = "counts",
   internalAssay = NULL,
-  altExpName = NULL
+  altExpName = NULL,
+  ownsParent = FALSE
 )
 ```
 
@@ -42,6 +43,11 @@ AssaySubset(
 
   `character(1)` or `NULL`. The altExp whose features the subset's rows
   index, for a subset made with `createSubset(altExp =)`.
+
+- ownsParent:
+
+  `logical(1)`. Whether the subset stores, as its own assay, the data
+  its `parentAssay` names (ADR 0008); `NA` when not recorded.
 
 ## Value
 
