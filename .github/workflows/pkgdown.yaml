@@ -89,23 +89,27 @@ jobs:
 
       # TEMPORARY: DelayedArray 0.41.1 stopped re-exporting what it takes
       # from S4Arrays, and DropletUtils still imports
-      # makeNindexFromArrayViewport from it, so DropletUtils and
-      # singleCellTK, which imports it, aren't in Bioconductor 3.25.
+      # makeNindexFromArrayViewport from it, so DropletUtils, scran and
+      # singleCellTK, which imports both, aren't in Bioconductor 3.25.
       # scDblFinder isn't either: its vignette fails to build. The PBMC
-      # article needs all three. As in campbio/celda#531, install them
-      # from the GitHub mirror of Bioconductor git, after DelayedArray
-      # 0.41.0, the last version before that change. Remove this step
-      # once the three are back in 3.25.
+      # article needs DropletUtils, scDblFinder and singleCellTK. As in
+      # campbio/celda#531, install them and scran from the GitHub mirror
+      # of Bioconductor git, after DelayedArray 0.41.0, the last version
+      # before that change. Remove this step once they are back in 3.25.
       - name: Install the article packages missing from Bioconductor 3.25
         run: |
           repos <- BiocManager::repositories()
           remotes::install_github(
             "bioc/DelayedArray@7d1eb1b0858398221cc03bfe5224bdb38c4cbd8a",
             upgrade = "never", repos = repos)
-          remotes::install_github(
-            c("bioc/DropletUtils@devel", "bioc/scDblFinder@devel",
-              "bioc/singleCellTK@devel"),
-            upgrade = "never", repos = repos)
+          pkgs <- c("DropletUtils", "scran", "scDblFinder", "singleCellTK")
+          remotes::install_github(paste0("bioc/", pkgs, "@devel"),
+                                  upgrade = "never", repos = repos)
+          # install_github only warns when a package fails to install
+          missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1),
+                                  quietly = TRUE)]
+          if (length(missing) > 0)
+            stop("Not installed: ", paste(missing, collapse = ", "))
         shell: Rscript {0}
 
       - name: Point the data downloads at cache folders
