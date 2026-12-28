@@ -51,9 +51,11 @@
 # "P/assay" where P sees that assay linked from the main object. A subset
 # that stores its own assay of that name, as dependents = "keep" leaves
 # it (#122), keeps reading it and its recorded parent, and now holds its
-# own parent data (ADR 0008). Subsets made from an altExp don't see the
-# main assays. A subset that would see an assay of its own, or of a
-# subset above it, in place of a renamed linked one is an error.
+# own parent data (ADR 0008); one made from subset P records "P/assay",
+# where it found its primary assay before (#145), while one without its
+# own copy keeps P and follows through it. Subsets made from an altExp
+# don't see the main assays. A subset that would see an assay of its own,
+# or of a subset above it, in place of a renamed linked one is an error.
 .followAssayRenames <- function(before, after) {
   newNames <- assayNames(after)
   if (subsetCount(before) > 0
@@ -87,6 +89,21 @@
            "called '", hidden[1], "'. Rename it first.")
     if (is.null(parent))
       next
+    # made from subset P, it found its primary assay through P: if it
+    # stores its own copy of a renamed one that P sees linked, it records
+    # "P/assay" and holds its own parent data (#145); otherwise it follows
+    # the rename through P
+    if (parent %in% subsetNames(before)) {
+      if (!.isUnnamed(primary) && primary %in% names(renamed)
+          && .assayOwners(before, parent)[primary] %in% ""
+          && (.ownsParent(before, name) || owners[primary] %in% name)) {
+        .subsets(after)[[name]] <- .copySubset(
+          subset, parentAssay = paste0(parent, "/", primary)
+        )
+        holding[name] <- primary
+      }
+      next
+    }
     parts <- .splitQualified(parent)
     bare <- parent %in% names(renamed)
     if (!bare && (is.null(parts) || !parts[2] %in% names(renamed)))
