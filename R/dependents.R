@@ -487,6 +487,12 @@
   if (is.null(.rootAltExp(subset))
       && .madeFromLinked(before, removed, primary))
     parentAssay <- .parentAssay(parent)
+  else if (is.null(up) && is.null(.rootAltExp(subset))
+           && primary %in% setdiff(subsetNames(x), removed))
+    # a bare parent naming a subset would be read as made from it; new
+    # subsets can't take that name (#150), but one may have it already
+    stop("Subset '", child, "' can't be kept: it would be made from '",
+         primary, "', which is a subset. Use dependents = \"remove\".")
   .subsets(x)[[child]] <- .copySubset(subset, rowIndices = rows,
                                       colIndices = cols,
                                       parentAssay = parentAssay,

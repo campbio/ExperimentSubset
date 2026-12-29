@@ -3909,11 +3909,13 @@ NULL
    && parent %in% assayNames(.internalAssay(subset)))
 }
 
-# The bare parents, named by subset, of the subsets of x that hold their
-# own parent data (.ownsParent()) where no main assay or subset of x has
-# that name any more, as after dependents = "keep" or a rename of the
-# main assays. A subset of that name would take the parent's place in
-# every parent walk, so new subsets can't take these names (#144).
+# The parents, named by subset, of the subsets of x that hold their own
+# parent data (.ownsParent()) where no main assay or subset of x has that
+# name any more, as after dependents = "keep" or a rename of the main
+# assays: a bare parent, or the assay of a parent "P/assay". A subset of
+# that name would take the parent's place in every parent walk, so new
+# subsets can't take these names (#144); removeSubset(dependents =
+# "keep") makes "P/assay" bare once nothing is left above it (#150).
 # Subsets made from an altExp are left out: their bare parent names an
 # assay of the altExp, never a subset.
 .reservedParentNames <- function(x) {
@@ -3921,8 +3923,12 @@ NULL
   for (name in subsetNames(x)) {
     subset <- .subsets(x)[[name]]
     parent <- .parentAssay(subset)
-    if (is.null(parent) || !is.null(.rootAltExp(subset))
-        || grepl("/", parent, fixed = TRUE)
+    if (is.null(parent) || !is.null(.rootAltExp(subset)))
+      next
+    parts <- .splitQualified(parent)
+    if (!is.null(parts))
+      parent <- parts[2]
+    if (grepl("/", parent, fixed = TRUE)
         || parent %in% c(assayNames(x), subsetNames(x))
         || !.ownsParent(x, name))
       next
