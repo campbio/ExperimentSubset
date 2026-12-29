@@ -38,10 +38,10 @@ create. It must differ from the names of existing subsets and assays;
 from the parent of a subset that now stores its own copy of it, once
 no assay or subset has that name, as after the assay or subset it was
 made from was removed with \code{dependents = "keep"}; and from the
-assay of a parent written as \code{"subset/assay"} (\code{"counts"}
-for \code{"s/counts"}), which \code{removeSubset(dependents = "keep")}
-could make that subset's parent, except below a subset made with
-\code{altExp}.}
+assay of a parent written as \code{"subset/assay"} (\code{"scaled"}
+for \code{"s/scaled"}), which \code{removeSubset(dependents = "keep")}
+could make that subset's parent, except for subsets made with
+\code{altExp} and those made from them.}
 
 \item{rows}{\code{numeric} or \code{character} vector. Specify the rows to
 include in this subset. If \code{missing} or \code{NULL}, all rows are

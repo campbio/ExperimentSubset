@@ -2323,6 +2323,11 @@ test_that("Saved objects whose subsets record bare parents work", {
                "which subset 'child' was made from as 's1/stored'.",
                fixed = TRUE)
   expect_equal(as.matrix(assay(es, "child")), stored[1:2, 1:2])
+  # a subset of another name qualifies it too
+  es <- createSubset(es, "other", rows = 10:20, cols = 10:20)
+  expect_equal(as.matrix(assay(es, "child")), stored[1:2, 1:2])
+  expect_equal(subsetParent(es, "child"),
+               list("s1/stored", "s1", "counts"))
 })
 
 test_that("getSubsetAssay reads stored assays in SE and RSE", {
@@ -7388,6 +7393,17 @@ test_that("Combining can't bring in a qualified parent's assay (#150)", {
                 "the subset under a different name before combining.")
   expect_error(cbind(kept, other), msg, fixed = TRUE)
   expect_error(combineCols(other, kept), msg, fixed = TRUE)
+})
+
+test_that("A main assay named with a \"/\" reserves nothing (#150)", {
+  sce <- sce_chcl
+  assay(sce, "raw/v2") <- assay(sce, "counts")
+  es <- ExperimentSubset(sce)
+  es <- createSubset(es, "t", rows = 1:5, cols = 1:4,
+                     parentAssay = "raw/v2")
+  es <- createSubset(es, "v2", rows = 1:3, cols = 1:3)
+  expect_true("v2" %in% subsetNames(es))
+  expect_equal(subsetParent(es, "t"), list("raw/v2"))
 })
 
 test_that("A qualified parent's assay stays reserved up its chain (#150)", {

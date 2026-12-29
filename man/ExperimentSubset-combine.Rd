@@ -103,9 +103,11 @@ For \code{cbind} and \code{rbind}, an object of the same class
   of the second and later objects are moved to where that object's
   columns (for \code{cbind}) or rows (for \code{rbind}) are in the
   result. Subset names must be unique across the objects, and
-  differ from the assay names of all of them, and from the parent of
-  a subset in another object that stores its own copy of it, as after
-  \code{dependents = "keep"} (see \code{\link{createSubset}}).
+  differ from the assay names of all of them, from the parent of a
+  subset in another object that stores its own copy of it, as after
+  \code{dependents = "keep"}, and from the assay of a parent written as
+  \code{"subset/assay"} in another object (see
+  \code{\link{createSubset}}).
 
   \code{combineCols(x, ...)} and \code{combineRows(x, ...)} combine
   objects whose rows (for \code{combineCols}) or columns (for

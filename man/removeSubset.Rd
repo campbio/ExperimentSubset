@@ -44,9 +44,9 @@ happens to the subsets made from what is removed.
     coordinates and trees it saw from the removed subset; one made with
     \code{createSubset(altExp =)} from the removed subset's altExp can
     only be kept if its parent's altExp has the same rows, and one
-    that would then be made from the main object's assay can't be
-    kept if a subset has that assay's name. When a whole altExp is
-    removed, \code{"keep"} is not supported yet.
+    whose parent would become a bare name that a subset has can't be
+    kept. When a whole altExp is removed, \code{"keep"} is not
+    supported yet.
   \item \code{"remove"} removes them, and every subset made from them,
     with a warning naming them.
 }
