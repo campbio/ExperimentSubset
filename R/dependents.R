@@ -470,7 +470,7 @@
       seen <- .keepSeenAssays(before, x, child, removed)
       x <- seen$x
       stored[[child]] <- seen$stored
-      .checkReRooted(x, child, up)
+      .checkReRooted(.withoutSubsets(x, removed), child, up)
     }
     x <- .withoutSubsets(x, removed)
     for (child in children)
@@ -516,14 +516,19 @@
 # Stops unless subset child of x, re-rooted (.reRoot()), is made from
 # subset up, or from the main object if that is NULL. It isn't when it
 # can't hold what its new parent names, as that data was gone already or is
-# still in an altExp, and a subset has that name (#150, ADR 0009).
+# still in an altExp, and a subset has that name (#150, ADR 0009); or when
+# a main assay is called "up/assay", like its new parent.
 .checkReRooted <- function(x, child, up) {
   container <- .containerOf(x, child)
-  if (!identical(container, up))
+  if (identical(container, up))
+    return(invisible(NULL))
+  if (is.null(container))
     stop("Subset '", child, "' can't be kept: it would be made from '",
-         container, "', which is a subset. Remove subset '", container,
-         "' first, or use dependents = \"remove\".")
-  invisible(NULL)
+         .parentAssay(.subsets(x)[[child]]), "', which is a main assay. ",
+         "Rename that assay first, or use dependents = \"remove\".")
+  stop("Subset '", child, "' can't be kept: it would be made from '",
+       container, "', which is a subset. Remove subset '", container,
+       "' first, or use dependents = \"remove\".")
 }
 
 # TRUE if primary is the primary assay of subset removed, which it sees

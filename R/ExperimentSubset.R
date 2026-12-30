@@ -459,6 +459,7 @@ NULL
 .createAltExpSubset <- function(x, subsetName, rows, cols, parentAssay,
                                 altExp) {
   start <- .altExpStart(x, altExp, parentAssay)
+  .checkAltExpParent(x, subsetName, altExp, start)
   ref <- list(kind = "altExp", object = start$object)
   rows <- .selectIndices(x, rows, start$parentAssay, ref, "row")
   cols <- .selectIndices(x, cols, start$parentAssay, ref, "col")
@@ -470,10 +471,25 @@ NULL
   x
 }
 
+# Stops if start (from .altExpStart()) is an assay of the main object's
+# altExp whose name has a "/" and would be read as an assay of a subset:
+# the new one, subsetName, or one that x has
+.checkAltExpParent <- function(x, subsetName, altExp, start) {
+  parts <- .splitQualified(start$parentAssay)
+  if (is.null(start$container) && !is.null(parts)
+      && parts[1] %in% c(subsetNames(x), subsetName))
+    stop("'", start$parentAssay, "' of altExp '", altExp, "' can't be ",
+         "'parentAssay': it would be read as assay '", parts[2],
+         "' of subset '", parts[1], "'. Rename that assay, or use another ",
+         "name for the subset.")
+  invisible(NULL)
+}
+
 # Checks altExp and parentAssay for createSubset(altExp =) and returns
 # where the subset starts: its parentAssay, recorded as an assay of the
 # main object's altExp ("counts") or of a subset's view of it
-# ("clean/clr"), and that altExp as the main object or subset sees it
+# ("clean/clr"), that altExp as the main object or subset sees it, and the
+# subset as container, NULL for the main object
 .altExpStart <- function(x, altExp, parentAssay) {
   if (!methods::is(x, "SingleCellExperiment"))
     stop("'altExp' needs an object with altExps, such as a ",
@@ -520,7 +536,7 @@ NULL
     stop("'", assayName, "' is not an assay of ", source, ".")
   if (!is.null(container))
     assayName <- paste0(container, "/", assayName)
-  list(parentAssay = assayName, object = object)
+  list(parentAssay = assayName, object = object, container = container)
 }
 
 # object cut to rows and cols, without its assays, rowData, colData,
@@ -2436,11 +2452,9 @@ NULL
 #'   of the second and later objects are moved to where that object's
 #'   columns (for \code{cbind}) or rows (for \code{rbind}) are in the
 #'   result. Subset names must be unique across the objects, and
-#'   differ from the assay names of all of them, from the parent of a
-#'   subset in another object that stores its own copy of it, as after
-#'   \code{dependents = "keep"}, and from the assay of a parent written as
-#'   \code{"subset/assay"} in another object (see
-#'   \code{\link{createSubset}}).
+#'   differ from the assay names of all of them, and from the parent of a
+#'   subset in another object if that parent is gone and the subset has no
+#'   copy of it (see \code{\link{createSubset}}).
 #'
 #'   \code{combineCols(x, ...)} and \code{combineRows(x, ...)} combine
 #'   objects whose rows (for \code{combineCols}) or columns (for
@@ -3953,6 +3967,7 @@ NULL
   parent <- .parentAssay(subset)
   if (is.null(parent) || owned)
     return(NULL)
+  parent <- unname(parent)
   parts <- .splitQualified(parent)
   fromAltExp <- !is.null(.rootAltExp(subset))
   if (if (fromAltExp) is.null(parts) else parent %in% assayNames(x))

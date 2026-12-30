@@ -77,7 +77,12 @@ covers the `/` form.
 - `.checkReRooted()`, after each child is re-rooted and has stored its
   copy, stops if it isn't made from the removed subset's parent. That
   happens only when it can't hold what its new parent names, as the data
-  was gone or is still in an altExp, and a subset has that name.
+  was gone or is still in an altExp, and a subset has that name; or when
+  a main assay is called like its new `"up/assay"` parent, which devel
+  silently reads (added after the spec review).
+- `createSubset(altExp =)` stops when the altExp's `"raw/v2"` would be read
+  as an assay of a subset `raw`, an existing one or the new one (added
+  after the spec review).
 
 ### 4. `removeSubset(dependents = "keep")` (`R/dependents.R`)
 
@@ -128,10 +133,18 @@ fresh subagent checks the diff against this spec, then `/code-review`.
 - An object in which a subset already took a recorded parent's place reads
   the kept copy again.
 
+- The two stops marked as added after the spec review, which replace
+  silently wrong values.
+
 Nothing else changes.
 
 ## Not covered
 
 A main assay added later under a name that is also a valid
 `"subset/assay"`, such as `"s/scaled"` while subset `s` stores `scaled`,
-still wins over the subset's assay, as today.
+still wins over the subset's assay, as today, except where
+`removeSubset(dependents = "keep")` would make a subset's parent that name.
+
+A subset whose parent data is gone and has no copy is still read from
+another subset that later stores an assay of that name. The lookup that
+does this is what makes objects from before 1.23.15 work.
