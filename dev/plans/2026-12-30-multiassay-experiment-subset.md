@@ -21,6 +21,8 @@ What the maintainer asked for:
 - Subsets shared by modalities, with no direction: neither is the source.
   A shared name means the same cells, so the same number of cells, in each.
 - Shared subsets that stay in step.
+- Data types: single-cell RNA-seq, CITE-seq, ATAC-seq, methylation and
+  CUT&RUN. Not yet worked through in this draft.
 - A base for storing parameters and algorithm information for
   reproducibility, which no Experiment class does now.
 
