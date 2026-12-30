@@ -1,6 +1,6 @@
 # 0009. A subset's own parent data is resolved before any name
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Deciders:** Joshua D. Campbell
 

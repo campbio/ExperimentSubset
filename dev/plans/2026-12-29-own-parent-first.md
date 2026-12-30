@@ -1,6 +1,6 @@
 # Resolve a subset's own parent data first (#153, #148)
 
-- **Status:** Draft
+- **Status:** Approved (2026-12-29)
 - **Date:** 2026-12-29
 - **Branch:** `feature/own-parent-first`, from `devel`
 - **Lands:** one PR to `devel` (1.25.8); devel only, as the guards it
