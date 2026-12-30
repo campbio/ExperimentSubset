@@ -2426,9 +2426,11 @@ NULL
 #'   of the second and later objects are moved to where that object's
 #'   columns (for \code{cbind}) or rows (for \code{rbind}) are in the
 #'   result. Subset names must be unique across the objects, and
-#'   differ from the assay names of all of them, and from the parent of
-#'   a subset in another object that stores its own copy of it, as after
-#'   \code{dependents = "keep"} (see \code{\link{createSubset}}).
+#'   differ from the assay names of all of them, from the parent of a
+#'   subset in another object that stores its own copy of it, as after
+#'   \code{dependents = "keep"}, and from the assay of a parent written as
+#'   \code{"subset/assay"} in another object (see
+#'   \code{\link{createSubset}}).
 #'
 #'   \code{combineCols(x, ...)} and \code{combineRows(x, ...)} combine
 #'   objects whose rows (for \code{combineCols}) or columns (for
@@ -2556,17 +2558,18 @@ NULL
            " in one object and an assay in another; subset names must ",
            "differ from assay names. Rename one of them before combining.")
   }
-  # nor the parent a subset of another object holds its own copy of,
-  # which the subset would take the place of (#144); a reserved name is
-  # never one of object k's own subset names
+  # nor a name another object reserves (.reservedParentNames()), whose
+  # parent the subset would take the place of (#144, #150); a reserved
+  # name is never one of object k's own subset names
   for (k in which(hasSubsets)) {
     reserved <- .reservedParentNames(objects[[k]])
     clashes <- which(reserved %in% allNames)
-    if (length(clashes) > 0)
+    if (length(clashes) > 0) {
+      holder <- names(reserved)[clashes[1]]
       stop("'", reserved[[clashes[1]]], "' is a subset in one object, and ",
-           "in another the parent that subset '", names(reserved)[clashes[1]],
-           "' was made from and now stores its own copy of. Create the ",
-           "subset under a different name before combining.")
+           "in another ", .reservedWhy(reserved, holder, what = TRUE),
+           ". Create the subset under a different name before combining.")
+    }
   }
   invisible(NULL)
 }
@@ -3909,26 +3912,55 @@ NULL
    && parent %in% assayNames(.internalAssay(subset)))
 }
 
-# The bare parents, named by subset, of the subsets of x that hold their
-# own parent data (.ownsParent()) where no main assay or subset of x has
-# that name any more, as after dependents = "keep" or a rename of the
-# main assays. A subset of that name would take the parent's place in
-# every parent walk, so new subsets can't take these names (#144).
-# Subsets made from an altExp are left out: their bare parent names an
-# assay of the altExp, never a subset.
+# The names, named by subset, that new subsets of x can't take, as a
+# subset of that name would take the place of a parent in every parent
+# walk: the bare parent of a subset that holds its own parent data
+# (.ownsParent()), once no main assay or subset has that name, as after
+# dependents = "keep" or a rename of the main assays (#144); and the
+# assay of any parent "P/assay" that isn't a main assay, as
+# removeSubset(dependents = "keep") makes "P/assay" bare once nothing is
+# left above it (#150). The attribute "qualified" has those "P/assay"
+# parents, named by subset. Subsets made from an altExp, or from a subset
+# made from one, are left out: their bare parent names an assay of the
+# altExp, never a subset.
 .reservedParentNames <- function(x) {
   reserved <- character(0)
+  qualified <- character(0)
   for (name in subsetNames(x)) {
-    subset <- .subsets(x)[[name]]
-    parent <- .parentAssay(subset)
-    if (is.null(parent) || !is.null(.rootAltExp(subset))
-        || grepl("/", parent, fixed = TRUE)
-        || parent %in% c(assayNames(x), subsetNames(x))
-        || !.ownsParent(x, name))
+    parent <- .parentAssay(.subsets(x)[[name]])
+    if (is.null(parent) || parent %in% assayNames(x))
       next
-    reserved[name] <- parent
+    parts <- .splitQualified(parent)
+    if (is.null(parts)
+        && (grepl("/", parent, fixed = TRUE) || !.ownsParent(x, name)))
+      next
+    reservedName <- if (is.null(parts)) parent else parts[2]
+    # .rowRoot() walks the whole chain, so it comes last
+    if (reservedName %in% c(assayNames(x), subsetNames(x))
+        || !is.null(.rowRoot(x, name)))
+      next
+    reserved[name] <- reservedName
+    if (!is.null(parts))
+      qualified[name] <- parent
   }
+  attr(reserved, "qualified") <- qualified
   reserved
+}
+
+# Why the reserved name of subset name (.reservedParentNames()) is
+# reserved, for messages: "subset 'u' was made from ...", or with what,
+# "the parent that subset 'u' ..." or "the assay that subset 'u' ..."
+.reservedWhy <- function(reserved, name, what = FALSE) {
+  qualified <- attr(reserved, "qualified")
+  isQualified <- name %in% names(qualified)
+  why <- if (isQualified)
+    paste0("subset '", name, "' was made from as '", qualified[[name]], "'")
+  else
+    paste0("subset '", name, "' was made from and now stores its own copy of")
+  if (what)
+    why <- paste0("the ", if (isQualified) "assay" else "parent", " that ",
+                  why)
+  why
 }
 
 # subset with the slots named in ... replaced and every other slot kept, so
@@ -3969,9 +4001,9 @@ NULL
 
   reserved <- .reservedParentNames(x)
   if (subsetName %in% reserved)
-    stop("'subsetName' must differ from '", subsetName, "', which subset '",
-         names(reserved)[match(subsetName, reserved)], "' was made from ",
-         "and now stores its own copy of.")
+    stop("'subsetName' must differ from '", subsetName, "', which ",
+         .reservedWhy(reserved, names(reserved)[match(subsetName, reserved)]),
+         ".")
 
   testForRows <- is.null(rows) || is.numeric(rows) || is.character(rows)
   if (!testForRows)
