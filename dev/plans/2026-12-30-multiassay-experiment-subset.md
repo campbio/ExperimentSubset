@@ -2,8 +2,8 @@
 
 - **Status:** Draft. Not approved for implementation; see `dev/ROADMAP.md`.
 - **Date:** 2026-12-30
-- **Waits for:** the provenance spec (#152), which decides whether this
-  class gets a second slot.
+- **Provenance:** #152,
+  [2026-12-30-provenance-records](2026-12-30-provenance-records.md).
 - **ADR:** needed before implementation, for the class, the new dependency
   and the API.
 
@@ -22,7 +22,7 @@ What the maintainer asked for:
   A shared name means the same cells, so the same number of cells, in each.
 - Shared subsets that stay in step.
 - Data types: single-cell RNA-seq, CITE-seq, ATAC-seq, methylation and
-  CUT&RUN. Not yet worked through in this draft.
+  CUT&RUN.
 - A base for storing parameters and algorithm information for
   reproducibility, which no Experiment class does now.
 
@@ -33,8 +33,8 @@ extend theirs. Each modality in it is an ordinary ExperimentSubset (ES)
 object, so `AssaySubset` and the five classes don't change.
 
 **Why a class, not functions on a plain MAE:** a class can record which
-subsets are shared and refuse a change that would break one. It also gives
-provenance a validated place. The costs are small:
+subsets are shared and refuse a change that would break one. The costs are
+small:
 
 - MAE adds two packages to install: itself and BiocBaseUtils.
 - A test subclass kept its slot through 13 of 15 MAE operations. The
@@ -47,14 +47,19 @@ provenance a validated place. The costs are small:
 
     MultiAssayExperimentSubset
       contains: MultiAssayExperiment
-      slot sharedSubsets: which subsets are shared, by "cells" or
-        "features", and in which experiments
+      slot sharedSubsets: a DataFrame with one row per shared subset:
+        subsetName, by ("cells" or "features") and experiments (a
+        CharacterList)
+
+A shared name is used once in the object, so it always means one set of
+experiments. A validity method checks the table and that the subsets match.
 
 **Name:** the maintainer's suggestion. It follows the `ExperimentSubset()`
 constructor, not the `Subset*Experiment` classes. The class differs from
 those: it has no `subsets` slot and holds ES objects. So it is **not** in
 the `ExperimentSubset` union, whose members all have subsets of their own,
 and a test requires every class called `Subset*` to be in that union.
+`is(x, "ExperimentSubset")` is `FALSE`, and the docs say so.
 
 MAE goes in Imports.
 
@@ -103,16 +108,25 @@ shared.
 - **By features:** the row names that every parent has, in the first
   experiment's order. All of each parent's columns.
 
-Parents are read by position (`.indicesIn()`, `.parentExtent()`), not by
-the subset's cell names, which `subsetColnames<-` can change.
+Cells and features are identified by the names in the main object (or
+altExp), found by position with `.indicesIn()`. A subset's own names, which
+`subsetColnames<-` and `subsetRownames<-` can change, are only labels.
 
 Other functions:
 
 - `sharedSubsets(x)`: a table of shared subsets and their experiments.
 - `removeSubset(x, subsetName)`: removes a shared subset from all its
-  experiments, with `dependents` as now.
+  experiments, with `dependents` as now. If that would also remove another
+  shared subset from only some of its experiments, it stops. One removed
+  from all of them is dropped from `sharedSubsets` too.
+- `unshareSubset(x, subsetName)`: keeps the subsets and their results, but
+  no longer holds them to the same cells or features.
 - `getSubsetExperiment(x, subsetName)`: a plain MAE of the shared subset's
-  experiments, for joint analysis in other packages.
+  experiments, for joint analysis in other packages. Its sampleMap has only
+  their cells, under the names the subsets give them.
+
+All are S4 methods for this class. `createSharedSubset()`,
+`sharedSubsets()` and `unshareSubset()` are new generics.
 
 ### Staying in step
 
@@ -127,10 +141,13 @@ change:
 | Cutting one modality so the shared cells differ | Stops |
 | Removing the shared subset from one modality | Stops |
 | `mae[, list(...)]` cutting them differently | Stops |
+| Changing the sampleMap so other cells are paired | Stops |
+| Dropping one of three modalities | Allowed; still shared by the other two |
 | Keeping one modality | Allowed; the subset is no longer shared |
 
-The message names the subset and experiments, and says to remove the
-shared subset first. Stopping matches the default of `dependents`.
+The message names the subset and experiments, and says to use
+`unshareSubset()` or `removeSubset()` first. Stopping matches the default
+of `dependents`.
 
 Nothing is recomputed automatically: a shared subset can hold results,
 such as a PCA, that new cells would make wrong.
@@ -138,7 +155,16 @@ such as a PCA, that new cells would make wrong.
 The check goes in a method for `experiments<-`, which `[[<-`,
 `mae[, list()]`, `mae[genes, ]` and `mae[, , k]` all use. MAE sets slots
 without running validity, so a validity method alone would miss these.
-`sampleMap<-`, `names<-` and `c()` need methods too.
+Other methods needed:
+
+- `sampleMap<-`: the same check.
+- `names<-`: renames the experiments in `sharedSubsets`, and refuses names
+  that are missing or repeated.
+- `c()`: keeps the class, turns added experiments into ES objects as the
+  constructor does, and stops if both objects share a subset name.
+- `mergeReplicates()`: stops with a clear message if an experiment has
+  subsets. Now it fails with "'nrow' of 'int_colData' not equal to
+  'ncol(object)'".
 
 ### Errors
 
@@ -155,25 +181,52 @@ Each names the experiment:
 
 An error leaves the caller's object unchanged.
 
-## Provenance: what this class has to allow for
+## Data types
 
-The records themselves are for #152's spec. This design sets one limit: a
-slot on this class alone isn't enough.
+Each fits an existing class, so no new kind of experiment is needed. Tested
+together in one MAE on small data.
 
-- singleCellTK plans to store its data in single-modality ES objects, which
-  need records too.
-- `mae[["RNA"]]` returns an ES object that knows nothing of the MAE, so
-  steps run on it would have nowhere to be recorded.
+| Data | Experiment | Notes |
+|---|---|---|
+| scRNA-seq | SingleCellExperiment | |
+| CITE-seq | RNA and ADT as two experiments | An altExp still works when both have exactly the same cells |
+| scATAC-seq | SingleCellExperiment with peaks as `rowRanges` | Subsets keep the ranges. Gene activity is an experiment of its own, named by gene |
+| Methylation | One experiment with two assays, `methylated` and `coverage` | A subset sees both, whichever it was made from. A methylation level can be a subset's own assay, `NaN` where there is no coverage |
+| CUT&RUN | One experiment per mark, such as `H3K27me3` | Marks can be measured in the same or different cells |
 
-The suggested split, for #152 to confirm: each ES object keeps the records
-of its own steps, this class keeps those of steps across modalities (such
-as joint clustering), and one function reads both. Deciding this before
-the first release of the class avoids adding a slot to saved objects.
+**Linking by features:**
+
+- RNA with ATAC gene activity, or with a Xenium panel: same gene names, so
+  `by = "features"` works.
+- ATAC, methylation and CUT&RUN: works when they are counted over the same
+  regions, such as fixed windows with the same names. Peaks called in each
+  separately have no names in common, even where they overlap. The error
+  says so when both have ranges, and the article shows how to count over
+  common regions.
+- Peak to gene: not covered; see Not included.
+
+**Large data:** methylation can have millions of rows. A subset of the
+cells of 2 million rows took 0.04 s and added almost nothing to the saved
+file. Delayed assays stay delayed. Fragment files aren't stored; their path
+can go in `metadata()`.
+
+**`mae[ranges, ]`** with a GRanges keeps the overlapping rows of modalities
+that have ranges, but leaves RNA and ADT with none. A subset shared by
+cells still has the same cells, so this isn't stopped. That is MAE's own
+behavior; the docs warn about it.
+
+## Provenance
+
+Records and descriptions are kept in `metadata()`: each modality's in its ES
+object, and those of steps across modalities, such as joint clustering, in
+the MAE's. So this class needs no second slot, and can be built before or
+after #152.
 
 ## Not included
 
-- Feature links other than equal row names, such as peak to gene or symbol
-  to Ensembl ID. Their subsets wouldn't line up row by row.
+- Feature links other than equal row names, such as overlapping peaks, peak
+  to gene, or symbol to Ensembl ID. Their subsets wouldn't line up row by
+  row.
 - A name under which modalities keep different numbers of cells: ruled out
   by the maintainer.
 - Automatic updates of shared subsets.
@@ -188,6 +241,8 @@ the first release of the class avoids adding a slot to saved objects.
 - A sampleMap whose primaries differ from the column names, and one where
   equal column names are different cells.
 - Features shared by an SCE and a SpatialExperiment.
+- The five data types in one object: ranges, paired methylation assays and
+  delayed assays kept by subsets.
 - Every row of the table under "Staying in step", and every error.
 - Every MAE operation that returns an MAE keeps the class and its records,
   `c()` included.
@@ -212,14 +267,18 @@ Throwaway scripts on 2026-12-30, with small simulated data, ES 1.25.8, MAE
   cover.
 - 35 cells of two runs with shared barcodes became 30 without a sampleMap.
 
-Another coding agent (Antigravity) reviewed an earlier version, with
-functions on a plain MAE and no class. Matching by position, the
-one-to-one check and leaving out feature link tables come from that
-review. It hasn't seen this version.
+- Of nine other MAE functions tried against that prototype, only
+  `sampleMap<-` broke a shared subset: `colData<-`, `colnames<-`,
+  `names<-`, `renamePrimary()`, `renameColname()` and repeated cells in
+  `mae[, cells]` all kept it matched.
 
-## Open questions
+Antigravity reviewed an earlier version without a class, and this one.
+From it: matching by position, the one-to-one check, what happens to a
+subset shared by three modalities, removing parents of shared subsets, and
+`unshareSubset()`.
 
-1. Is a shared subset by features held to the same rule, stopping a change
-   that leaves different genes? The spec says yes.
-2. Should there be a way to stop sharing a subset but keep it in each
-   modality? Without one, it has to be removed and made again.
+## Proposed answers to earlier open questions
+
+1. Shared features follow the same rule as shared cells: a change that
+   leaves different genes stops.
+2. `unshareSubset()` stops sharing without losing results.

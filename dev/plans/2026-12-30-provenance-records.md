@@ -58,6 +58,10 @@ org.Hs.eg.db. We use the field names and the list layout instead.
     recordRef(type, name, subsetName = NULL, altExp = NULL,
               experiment = NULL, mamsFields = NULL)
 
+    mamsFields(x, type = NULL, name = NULL, subsetName = NULL,
+               altExp = NULL)
+    mamsFields(x, ...) <- value        # a named list
+
 Example:
 
     es <- addRecord(es, packageName = "scater", functionName = "runPCA",
@@ -81,11 +85,9 @@ Example:
       inputs = list(recordRef("reducedDim", "PCA", experiment = "RNA"),
                     recordRef("reducedDim", "PCA", experiment = "ADT"))
 
-- **`mamsFields`** holds what can't be worked out from the object:
-  `processing`, `parent_relationship`, `analyte`, `edge_metric`,
-  `metric_type` and so on. Names are checked against MAMS; values are
-  free. It applies to every output. When outputs differ, give each its own
-  in `recordRef()`.
+- **`mamsFields` in `addRecord()`** describes the outputs; see below. It
+  applies to every output. When outputs differ, give each its own in
+  `recordRef()`.
 - **`packageVersion`** defaults to the installed version. For a tool that
   isn't an installed R package, such as Cell Ranger, it must be given.
 - **Parameters** are kept as they are when short: atomic, up to 100
@@ -95,6 +97,73 @@ Example:
 - **Times** are ISO 8601. The duration is worked out from start and end.
 
 No installed Bioconductor package exports `addRecord` or `records`.
+
+### Describing matrices that no step made
+
+Raw counts read into an object have no record, but MAMS needs their
+`analyte`, `obs_unit` and `processing`. `mamsFields<-` stores what can't be
+worked out, for the whole object or one part of it:
+
+    # the whole object
+    mamsFields(es) <- list(dataset_id = "pbmc5k", obs_unit = "cell",
+                           analyte = "rna")
+    # one matrix
+    mamsFields(es, type = "assay", name = "counts") <-
+      list(processing = "counts")
+    # an altExp
+    mamsFields(es, altExp = "ADT") <- list(analyte = "protein")
+
+Values are free, as MAMS only suggests them. Names are checked against
+MAMS and the kind of data: `edge_metric` only for a graph, for example.
+Fields that are worked out, such as `parent_id` and `data_type`, are
+refused.
+
+**Fields that describe the whole data set are inherited:** `dataset_id`,
+`obs_unit`, `analyte`, `modality`, `feature_name`, `reference_*`,
+`oid_header*` and `fid_header*`. A matrix without its own value takes that
+of its subset, then the altExp, the object, and the MAE. So `analyte` is
+given once.
+
+**Fields that describe one matrix or subset are not:** `processing`,
+`parent_relationship`, `obs_subset`, `feature_subset`, `edge_metric` and
+`metric_type`. Otherwise `counts` would spread to the log counts and PCA. A
+`*_description` follows the field it describes.
+
+`addRecord()` writes to the same place, so each value is stored once. A
+`recordRef()`'s own fields win over `addRecord()`'s. A new record for the
+same output replaces the fields that described the old one.
+
+For one modality of an MAE, set them on it:
+`mamsFields(mae[["ADT"]]) <- list(analyte = "protein")`. `mae[["ADT"]]`
+can't see fields set on the MAE, such as `dataset_id`, so those are only
+added on export.
+
+### Where each MAMS field comes from
+
+The maintainer's rule: everything MAMS needs is stored somewhere and can be
+extracted, but nothing is stored twice.
+
+| MAMS field | Source |
+|---|---|
+| `id`, `class` | Made on export, from the kind and name of the data and its subset, altExp and modality |
+| `dataset_id`, `obs_unit`, `analyte` | `mamsFields`, usually for the whole object or altExp |
+| `modality` | `mamsFields`, else the name of the experiment in the MAE or of the altExp, else `analyte` |
+| `data_type`, `representation` | The matrix |
+| `processing` | `mamsFields` |
+| `obs_subset`, `feature_subset` | `mamsFields`, else the nearest subset up the chain that cut the columns, or the rows; `full` if none did. For a reducedDim, `feature_subset` is that of its input |
+| `record_id` of matrices, annotations and graphs | The outputs of the records. colData and rowData list the records of all their columns |
+| `parent_id` | A subset's parent; for other data, the inputs of its record |
+| `parent_relationship` | `subset` for a subset; else `mamsFields` |
+| `*_description` | `mamsFields`, optional |
+| `oid_header`, `fid_header` and their delimiters | `mamsFields`, optional |
+| `feature_name`, `reference_database`, `reference_database_version`, `reference_organism` | `mamsFields`, optional |
+| `edge_metric`, `metric_type` | `mamsFields` of the graph |
+| `record_*` | `addRecord()` |
+| `filepath`, `accessor`, `oid`, `fid`, `obs`, `fea` (list format only) | Made on export |
+
+**What stays unknown** unless the user records it: the time and package
+version of a `createSubset()` call. The subset is fully defined by its
+parent, rows and columns, which are stored.
 
 ### Inputs are fixed when recorded
 
@@ -106,7 +175,8 @@ the `record_id` that made it, if there is one. Users give names only.
 
 ### Where records are stored
 
-**In `metadata()`, under the name `mamsRecords`.** A subset's records are
+**In `metadata()`, under the name `mamsMetadata`**, as a list of records
+and fields. The maintainer agreed to start this way. A subset's records are
 in that subset's metadata, the main object's in its own, and those of
 steps across modalities in the MAE's. Records about an altExp are kept
 with the object or subset that has it, not in the altExp. `records(x)`
@@ -138,7 +208,7 @@ As callers only use the functions, a slot could replace this later.
   is replaced without a record still shows `latest`, and the docs say so.
   A check on size and type wouldn't help, as a PCA run again with other
   settings has the same shape.
-- **Renamed assays** in an ES object: records follow, where subsets'
+- **Renamed assays** in an ES object: records and fields follow, where subsets'
   parents already do (`.followAssayRenames()`).
 - **Removing a subset** removes its records. With `dependents = "keep"`,
   each subset kept takes the records of the data it now stores, and of the
@@ -151,9 +221,9 @@ As callers only use the functions, a slot could replace this later.
 
 ### Not recorded automatically
 
-#152 suggests that `createSubset()` add a record. Left out: a time stamp
-would make otherwise equal objects differ, and the parent, rows and
-columns are already in the object. What is missing is why the cells were
+#152 suggests that `createSubset()` add a record. Left out, as agreed: a
+time stamp would make otherwise equal objects differ, and the parent, rows
+and columns are already in the object. What is missing is why the cells were
 chosen, which only the user knows:
 
     es <- addRecord(es, packageName = "scuttle",
@@ -164,10 +234,10 @@ chosen, which only the user knows:
 ### Export comes later
 
 A function that writes the full MAMS list (FOM, OID, FID, OBS, FEA, ONG,
-FNG, REC) waits until the MAE class is settled. To be sure the stored
-records are enough for it, one test maps a small example to MAMS by hand:
-a subset, an assay, a reducedDim, colData, a graph and a step across
-modalities.
+FNG, REC) is a future direction. To be sure that what is stored is enough,
+one test maps a small example to every field in the table above by hand:
+raw counts, a subset, an assay, a reducedDim, colData, a graph and a step
+across modalities.
 
 ## Several modalities
 
@@ -181,8 +251,10 @@ The planned data types against MAMS's suggested values:
 | Single-cell methylation | `methylation` | Yes, but `processing` has no value for methylated counts, coverage or methylation level |
 | Single-cell CUT&RUN | none | No: it measures histone marks or bound proteins, not open chromatin |
 
-MAMS values are suggestions, so other values are allowed. Adding values for
-the last two to MAMS itself would be better than inventing them here.
+The gaps are proposed to MAMS as
+[mams#1](https://github.com/single-cell-mams/mams/issues/1) (CUT&RUN) and
+[mams#2](https://github.com/single-cell-mams/mams/issues/2) (methylation).
+Until they are settled, any value can be stored.
 
 ## Not included
 
@@ -201,21 +273,22 @@ the last two to MAMS itself would be better than inventing them here.
 - An input that is unlinked later still leads to the data that was used.
 - Round trip through `getSubsetExperiment()` and `setSubsetExperiment()`.
 - Superseded, renamed and missing results; `dependents = "keep"`.
-- The warning when `metadata<-` drops records.
+- The warning when `metadata<-` drops records or fields.
 - `cbind()`, `rbind()`, `combineCols()`, `combineRows()` with the same ids
   in both objects; `saveRDS()`.
-- The example mapped to MAMS by hand.
+- `mamsFields` for an object, altExp, subset and matrix, and which wins.
+- The example mapped to MAMS by hand, for every field in the table.
 
 ## Review
 
-Antigravity reviewed this in two rounds and has no blockers left. From it:
+Antigravity reviewed this in several rounds. From it: which fields are
+inherited,
 fixing inputs when recorded, `recordRef()`, `mamsFields`, which records
 kept subsets take, changing repeated ids, and leaving export for later.
 Not taken: a check on the size and type of results.
 
-## Open questions
+## Decided by the maintainer (2026-12-30)
 
-1. `metadata()`, as proposed, or a slot?
-2. Is it right that `createSubset()` adds no record?
-3. Can export to MAMS wait for a second version?
-4. Should values for methylation and CUT&RUN be proposed to MAMS?
+- Start with `metadata()`; no slot.
+- No duplicate storage: `createSubset()` adds no record.
+- Export to MAMS is a future direction, but what it needs must be stored.
