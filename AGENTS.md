@@ -93,6 +93,15 @@ or deploy the site locally. Add new exports to `_pkgdown.yml` and run
   Code that walks parents reads it with `.ownsParent(x, name)`, never by
   matching assay names; only that accessor derives it from names, for
   objects saved before the slot (`NA`, from `.ownsParentSlot()`).
+- A subset's own parent data is resolved before any name (ADR 0009). A
+  subset for which `.ownsMainParent()` is `TRUE` was made from a main (or
+  altExp) assay that is gone, even if a subset has that name, so names
+  aren't reserved. Read a parent through `.containerOf()`,
+  `.subsetChain()` and `.primaryAssayName()`, never by looking up or
+  splitting `parentAssay`: assay names can contain `/`. A path that makes
+  a parent bare must store the copy and call `.recordOwnsParent()` before
+  anything else walks parents. `.missingParent()` gives the name of a
+  parent that nothing has, which new subsets can't take.
 - `SubsetSummarizedExperiment`, `SubsetRangedSummarizedExperiment`,
   `SubsetSingleCellExperiment`, `SubsetTreeSummarizedExperiment` and
   `SubsetSpatialExperiment`: each extends its Bioconductor class with one

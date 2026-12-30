@@ -33,8 +33,9 @@ inside which the new subset \code{assay} should be stored.}
 
 \item{subsetAssayName}{\code{character(1)} Specify the name of the new
 \code{assay} against the \code{inputMatrix} parameter. It can't contain
-\code{"/"}. A subset sees its parent's assays as linked assays, so a name
-linked from the parent (for example a main \code{assay}) needs
+\code{"/"}, unless the subset already stores an assay of that name, kept
+from the main object. A subset sees its parent's assays as linked assays,
+so a name linked from the parent (for example a main \code{assay}) needs
 \code{unlink}.}
 
 \item{unlink}{\code{TRUE}, \code{FALSE} or a character vector of

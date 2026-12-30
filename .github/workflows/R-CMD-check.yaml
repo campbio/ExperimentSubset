@@ -51,6 +51,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # TEMPORARY: the devel image takes CRAN packages from
+      # cloud.r-project.org, where some downloads fail on the runners
+      # (2026-12-30: generics, four times in a row), so the check stopped
+      # before it reached the package. Use Posit's CRAN mirror, as the
+      # release image and pkgdown.yaml do; this address serves sources only,
+      # so nothing is built for another R version. Remove this step once
+      # cloud.r-project.org works on the runners again.
+      - name: Use Posit's CRAN mirror on Bioconductor devel
+        if: matrix.bioc.name == 'bioc-devel'
+        run: |
+          echo 'options(repos = c(getOption("repos")[names(getOption("repos")) != "CRAN"], CRAN = "https://p3m.dev/cran/latest"))' >> ~/.Rprofile
+          Rscript -e 'getOption("repos")'
+        shell: bash
+
       - name: Install dependencies
         # Resolve everything through BiocManager so versions stay coherent
         # with the container's Bioc (remotes only LISTS the deps).
