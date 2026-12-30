@@ -9,7 +9,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.7</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -88,8 +88,9 @@ inside which the new subset <code>assay</code> should be stored.</p></dd>
 <dt id="arg-subsetassayname">subsetAssayName<a class="anchor" aria-label="anchor" href="#arg-subsetassayname"></a></dt>
 <dd><p><code>character(1)</code> Specify the name of the new
 <code>assay</code> against the <code>inputMatrix</code> parameter. It can't contain
-<code>"/"</code>. A subset sees its parent's assays as linked assays, so a name
-linked from the parent (for example a main <code>assay</code>) needs
+<code>"/"</code>, unless the subset already stores an assay of that name, kept
+from the main object. A subset sees its parent's assays as linked assays,
+so a name linked from the parent (for example a main <code>assay</code>) needs
 <code>unlink</code>.</p></dd>
 
 

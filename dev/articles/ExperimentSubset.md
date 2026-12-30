@@ -913,7 +913,7 @@ and `metadata`.
     ## [8] base     
     ## 
     ## other attached packages:
-    ##  [1] ExperimentSubset_1.25.7         TreeSummarizedExperiment_2.23.0
+    ##  [1] ExperimentSubset_1.25.8         TreeSummarizedExperiment_2.23.0
     ##  [3] Biostrings_2.83.1               XVector_0.55.0                 
     ##  [5] SpatialExperiment_1.25.0        SingleCellExperiment_1.37.1    
     ##  [7] SummarizedExperiment_1.45.1     Biobase_2.75.1                 

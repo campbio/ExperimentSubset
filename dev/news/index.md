@@ -1,5 +1,73 @@
 # Changelog
 
+## ExperimentSubset 1.25.8 (2026-12-29)
+
+- [`createSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/createSubset.md)
+  accepts the names it refused since 1.25.5, such as `"counts"` after
+  `assay(x, "counts", dependents = "keep") <- NULL`, or `"scaled"` while
+  a subset `t` is made from `"s/scaled"`. A subset that holds its own
+  copy of what it was made from now always reads that copy, even when
+  another subset has the same name (ADR 0009).
+  [`cbind()`](https://rdrr.io/r/base/cbind.html),
+  [`rbind()`](https://rdrr.io/r/base/cbind.html),
+  [`combineCols()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  and
+  [`combineRows()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  accept such objects too, and `removeSubset(dependents = "keep")` no
+  longer stops with “Subset ‘t’ can’t be kept: it would be made from
+  ‘scaled’, which is a subset.” An object in which a subset had already
+  taken such a parent’s place reads the right values again, if it was
+  made with 1.25.4 or later. No change in the values of other subsets
+  ([\#153](https://github.com/campbio/ExperimentSubset/issues/153),
+  [\#148](https://github.com/campbio/ExperimentSubset/issues/148))
+- Main assays with a `/` in their name, such as `"raw/v2"`, now work
+  with subsets:
+  - a subset made from one can be read after it is removed with
+    `dependents = "keep"`. Before, `assay(x, "t")` stopped with “‘v2’ is
+    not an assay of subset ‘t’.”
+  - a subset made from `"s/counts"` can be read after `counts` is
+    renamed to such a name. Before, it stopped the same way.
+  - `"s/raw/v2"` names that assay as seen in subset `s`, in
+    [`assay()`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)
+    and as `parentAssay`, and `subsetAssayName = "raw/v2"` works.
+    Before, these were errors.
+  - a subset can be made from an altExp’s assay with such a name and
+    read. Before, reading it was an error. When a subset is called like
+    the part before the `/`, such as `raw`, `createSubset(altExp =)` now
+    stops: “‘raw/v2’ of altExp ‘ADT’ can’t be ‘parentAssay’: it would be
+    read as assay ‘v2’ of subset ‘raw’.” Before, the new subset silently
+    read `raw`’s `v2`, or couldn’t be read or removed.
+
+  [`setSubsetAssay()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetAssay.md)
+  still refuses a new name with a `/`, but can replace such an assay
+  that a subset kept
+  ([\#153](https://github.com/campbio/ExperimentSubset/issues/153))
+- [`createSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/createSubset.md)
+  now refuses the name of a parent whose data is gone and that its
+  subset has no copy of, as versions before 1.23.59 could leave it:
+  “‘subsetName’ must differ from ‘counts’: subset ‘s’ was made from
+  ‘counts’, which ‘x’ no longer has, and would be read as made from the
+  new subset.” Before, the new subset was created, and `assay(x, "s")`
+  silently returned its values.
+  [`cbind()`](https://rdrr.io/r/base/cbind.html),
+  [`rbind()`](https://rdrr.io/r/base/cbind.html),
+  [`combineCols()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  and
+  [`combineRows()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  stop in the same case. The name is free once that subset is removed,
+  and the subset can be read again once a main assay of that name is
+  added back
+  ([\#153](https://github.com/campbio/ExperimentSubset/issues/153))
+- `removeSubset(dependents = "keep")` now stops when a main assay has
+  the name that a kept subset’s parent would get, such as `"q/scaled"`
+  for a subset of `"s/scaled"` when `s` was made from `q`: “Subset ‘t’
+  can’t be kept: it would be made from ‘q/scaled’, which is a main
+  assay.” Before, `t` silently read that main assay instead
+  ([\#153](https://github.com/campbio/ExperimentSubset/issues/153))
+- A subset made with a `parentAssay` that has a name of its own, such as
+  `c(from = "s")`, can be read after `removeSubset(dependents = "keep")`
+  ([\#153](https://github.com/campbio/ExperimentSubset/issues/153))
+
 ## ExperimentSubset 1.25.7 (2026-12-29)
 
 - [`createSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/createSubset.md)

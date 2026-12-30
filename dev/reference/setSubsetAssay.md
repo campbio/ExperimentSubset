@@ -43,9 +43,10 @@ setSubsetAssay(x, subsetName, inputMatrix, subsetAssayName, unlink = FALSE)
 - subsetAssayName:
 
   `character(1)` Specify the name of the new `assay` against the
-  `inputMatrix` parameter. It can't contain `"/"`. A subset sees its
-  parent's assays as linked assays, so a name linked from the parent
-  (for example a main `assay`) needs `unlink`.
+  `inputMatrix` parameter. It can't contain `"/"`, unless the subset
+  already stores an assay of that name, kept from the main object. A
+  subset sees its parent's assays as linked assays, so a name linked
+  from the parent (for example a main `assay`) needs `unlink`.
 
 - unlink:
 

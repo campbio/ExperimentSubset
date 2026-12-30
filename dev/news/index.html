@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.7</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,23 @@
       <small>Source: <a href="https://github.com/campbio/ExperimentSubset/blob/devel/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.25.8" id="experimentsubset-1258-2026-12-29">ExperimentSubset 1.25.8 (2026-12-29)<a class="anchor" aria-label="anchor" href="#experimentsubset-1258-2026-12-29"></a></h2>
+<ul><li>
+<code><a href="../reference/createSubset.html">createSubset()</a></code> accepts the names it refused since 1.25.5, such as <code>"counts"</code> after <code>assay(x, "counts", dependents = "keep") &lt;- NULL</code>, or <code>"scaled"</code> while a subset <code>t</code> is made from <code>"s/scaled"</code>. A subset that holds its own copy of what it was made from now always reads that copy, even when another subset has the same name (ADR 0009). <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind()</a></code>, <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind()</a></code>, <code><a href="https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html" class="external-link">combineCols()</a></code> and <code><a href="https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html" class="external-link">combineRows()</a></code> accept such objects too, and <code>removeSubset(dependents = "keep")</code> no longer stops with “Subset ‘t’ can’t be kept: it would be made from ‘scaled’, which is a subset.” An object in which a subset had already taken such a parent’s place reads the right values again, if it was made with 1.25.4 or later. No change in the values of other subsets (<a href="https://github.com/campbio/ExperimentSubset/issues/153" class="external-link">#153</a>, <a href="https://github.com/campbio/ExperimentSubset/issues/148" class="external-link">#148</a>)</li>
+<li>Main assays with a <code>/</code> in their name, such as <code>"raw/v2"</code>, now work with subsets:
+<ul><li>a subset made from one can be read after it is removed with <code>dependents = "keep"</code>. Before, <code>assay(x, "t")</code> stopped with “‘v2’ is not an assay of subset ‘t’.”</li>
+<li>a subset made from <code>"s/counts"</code> can be read after <code>counts</code> is renamed to such a name. Before, it stopped the same way.</li>
+<li>
+<code>"s/raw/v2"</code> names that assay as seen in subset <code>s</code>, in <code><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay()</a></code> and as <code>parentAssay</code>, and <code>subsetAssayName = "raw/v2"</code> works. Before, these were errors.</li>
+<li>a subset can be made from an altExp’s assay with such a name and read. Before, reading it was an error. When a subset is called like the part before the <code>/</code>, such as <code>raw</code>, <code>createSubset(altExp =)</code> now stops: “‘raw/v2’ of altExp ‘ADT’ can’t be ‘parentAssay’: it would be read as assay ‘v2’ of subset ‘raw’.” Before, the new subset silently read <code>raw</code>’s <code>v2</code>, or couldn’t be read or removed.</li>
+</ul><code><a href="../reference/setSubsetAssay.html">setSubsetAssay()</a></code> still refuses a new name with a <code>/</code>, but can replace such an assay that a subset kept (<a href="https://github.com/campbio/ExperimentSubset/issues/153" class="external-link">#153</a>)</li>
+<li>
+<code><a href="../reference/createSubset.html">createSubset()</a></code> now refuses the name of a parent whose data is gone and that its subset has no copy of, as versions before 1.23.59 could leave it: “‘subsetName’ must differ from ‘counts’: subset ‘s’ was made from ‘counts’, which ‘x’ no longer has, and would be read as made from the new subset.” Before, the new subset was created, and <code>assay(x, "s")</code> silently returned its values. <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind()</a></code>, <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind()</a></code>, <code><a href="https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html" class="external-link">combineCols()</a></code> and <code><a href="https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html" class="external-link">combineRows()</a></code> stop in the same case. The name is free once that subset is removed, and the subset can be read again once a main assay of that name is added back (<a href="https://github.com/campbio/ExperimentSubset/issues/153" class="external-link">#153</a>)</li>
+<li>
+<code>removeSubset(dependents = "keep")</code> now stops when a main assay has the name that a kept subset’s parent would get, such as <code>"q/scaled"</code> for a subset of <code>"s/scaled"</code> when <code>s</code> was made from <code>q</code>: “Subset ‘t’ can’t be kept: it would be made from ‘q/scaled’, which is a main assay.” Before, <code>t</code> silently read that main assay instead (<a href="https://github.com/campbio/ExperimentSubset/issues/153" class="external-link">#153</a>)</li>
+<li>A subset made with a <code>parentAssay</code> that has a name of its own, such as <code>c(from = "s")</code>, can be read after <code>removeSubset(dependents = "keep")</code> (<a href="https://github.com/campbio/ExperimentSubset/issues/153" class="external-link">#153</a>)</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.25.7" id="experimentsubset-1257-2026-12-29">ExperimentSubset 1.25.7 (2026-12-29)<a class="anchor" aria-label="anchor" href="#experimentsubset-1257-2026-12-29"></a></h2>
 <ul><li>

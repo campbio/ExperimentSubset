@@ -70,9 +70,8 @@ removeSubset(x, subsetName, dependents = "error")
     instead, with its own copy of the assays, altExps, spatial
     coordinates and trees it saw from the removed subset; one made with
     `createSubset(altExp =)` from the removed subset's altExp can only
-    be kept if its parent's altExp has the same rows, and one whose
-    parent would become a bare name that a subset has can't be kept.
-    When a whole altExp is removed, `"keep"` is not supported yet.
+    be kept if its parent's altExp has the same rows. When a whole
+    altExp is removed, `"keep"` is not supported yet.
 
   - `"remove"` removes them, and every subset made from them, with a
     warning naming them.
