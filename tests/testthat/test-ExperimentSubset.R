@@ -7494,6 +7494,23 @@ test_that("An assay called like its parent subset isn't its parent (#153)", {
                getSubsetAssay(es, "counts", "logcounts")[2:3, 2:4])
 })
 
+test_that("A held copy isn't recorded under a main assay's name (#153)", {
+  # z, made from subset s, stores its own counts; "s/counts" is a main assay
+  es <- createSubset(makeParentEs(), "z", rows = 2:3, cols = 2:4,
+                     parentAssay = "s")
+  own <- assay(es, "z") * 5
+  suppressMessages(
+    es <- setSubsetAssay(es, "z", own, "counts", unlink = TRUE)
+  )
+  assays(es) <- c(as.list(assays(es)),
+                  list("s/counts" = assay(es, "counts") * 100))
+  linked <- getSubsetAssay(es, "z", "logcounts")
+  suppressMessages(assay(es, "counts", dependents = "keep") <- NULL)
+  expect_equal(assay(es, "z"), own)
+  expect_equal(getSubsetAssay(es, "z", "logcounts"), linked)
+  expect_equal(subsetParent(es, "z"), list("s", "counts"))
+})
+
 test_that("A shared parent name survives later changes (#153)", {
   es <- suppressMessages(removeSubset(makeSharedNameEs(), "s",
                                       dependents = "keep"))

@@ -173,12 +173,16 @@
 # is gone. container is the subset it is made from, if any: a parentAssay
 # that is that subset's name is recorded as "container/primary", so a
 # bare parent of a subset that holds its own data never names a subset
-# (ADR 0009).
+# (ADR 0009). It stays as it is, not recorded, if that would name a main
+# assay instead.
 .recordOwnsParent <- function(x, name, primary, container = NULL) {
   subset <- .subsets(x)[[name]]
   parent <- .parentAssay(subset)
-  if (isTRUE(parent == container))
+  if (isTRUE(parent == container)) {
     parent <- paste0(container, "/", primary)
+    if (parent %in% assayNames(x))
+      return(x)
+  }
   marked <- x
   .subsets(marked)[[name]] <- .copySubset(subset, parentAssay = parent,
                                           ownsParent = TRUE)
