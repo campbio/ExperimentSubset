@@ -7452,6 +7452,48 @@ test_that("A subset is kept when a subset has its parent's name (#153)", {
   }
 })
 
+test_that("An assay called like its parent subset isn't its parent (#153)", {
+  # z, made from subset s, stores its own counts and an assay called s
+  es <- createSubset(makeParentEs(), "z", rows = 2:3, cols = 2:4,
+                     parentAssay = "s")
+  own <- assay(es, "z") * 5
+  suppressMessages(
+    es <- setSubsetAssay(es, "z", own, "counts", unlink = TRUE)
+  )
+  es <- setSubsetAssay(es, "z", own * 0, "s")
+  suppressMessages(assay(es, "counts", dependents = "keep") <- NULL)
+  expect_equal(assay(es, "z"), own)
+  expect_equal(subsetParent(es, "z"), list("s", "counts"))
+  # z sees s's scaled at its own positions in s
+  expect_equal(getSubsetAssay(es, "z", "scaled"),
+               getSubsetAssay(es, "s", "scaled")[2:3, 2:4])
+
+  # the subset counts is made from q's kept counts, and z from it, each with
+  # its own copy, so z's parent and its primary assay have the same name
+  es <- createSubset(makeParentEs(), "q", rows = 1:4, cols = 1:9,
+                     parentAssay = "counts")
+  suppressMessages(assay(es, "counts", dependents = "keep") <- NULL)
+  es <- createSubset(es, "counts", rows = 2:4, cols = 3:8, parentAssay = "q")
+  suppressMessages(
+    es <- setSubsetAssay(es, "counts", assay(es, "counts") * 3, "counts",
+                         unlink = TRUE)
+  )
+  es <- createSubset(es, "z", rows = 2:3, cols = 2:4, parentAssay = "counts")
+  own <- assay(es, "z") * 5
+  suppressMessages(
+    es <- setSubsetAssay(es, "z", own, "counts", unlink = TRUE)
+  )
+  # the subset counts drops its copy, and reads q's again
+  value <- getSubsetExperiment(es, "counts")
+  assays(value) <- assays(value)["logcounts"]
+  es <- setSubsetExperiment(es, "counts", value)
+  expect_equal(assay(es, "counts"), assay(es, "q")[2:4, 3:8])
+  expect_equal(assay(es, "z"), own)
+  expect_equal(subsetParent(es, "z"), list("counts", "q", "counts"))
+  expect_equal(getSubsetAssay(es, "z", "logcounts"),
+               getSubsetAssay(es, "counts", "logcounts")[2:3, 2:4])
+})
+
 test_that("A shared parent name survives later changes (#153)", {
   es <- suppressMessages(removeSubset(makeSharedNameEs(), "s",
                                       dependents = "keep"))

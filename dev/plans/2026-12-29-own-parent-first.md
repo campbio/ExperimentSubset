@@ -34,6 +34,11 @@ are fixed too:
   (`.parentSubsetName()`, `.containerChain()`, `.liftIndices()` and their
   callers) takes this in place of `.ownsParent()`, and
   `.parentSubsetName()` tests it before any lookup by name.
+- `.recordOwnsParent()` takes the subset that the one it records was made
+  from. A `parentAssay` that is just that subset's name is recorded as
+  `"subset/assay"`, as a rename already does (#145). Otherwise a subset
+  made from `s` that stores an unrelated assay called `s` would be taken
+  for one made from a main assay `s` (added after code review).
 - `.splitQualified()` splits at the first `/`.
 - One helper gives a subset's parent as a container and an assay name, read
   from its chain. `.primaryAssayName()` and `.followAssayRenames()` use it

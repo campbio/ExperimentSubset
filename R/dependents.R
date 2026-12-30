@@ -160,7 +160,8 @@
   }
   # once kept, as a subset up the chain may now store its own copy
   for (name in intersect(parents$held, subsetNames(after)))
-    after <- .recordOwnsParent(after, name, .primaryAssayName(before, name))
+    after <- .recordOwnsParent(after, name, .primaryAssayName(before, name),
+                               .parentSubset(before, name))
   after
 }
 
@@ -169,10 +170,17 @@
 # what its parentAssay points to still has that assay. The only setter of
 # ownsParent: every path that can make it true calls this. Its chain is
 # read with the slot set, as its bare parent may name a main assay that
-# is gone.
-.recordOwnsParent <- function(x, name, primary) {
+# is gone. container is the subset it is made from, if any: a parentAssay
+# that is that subset's name is recorded as "container/primary", so a
+# bare parent of a subset that holds its own data never names a subset
+# (ADR 0009).
+.recordOwnsParent <- function(x, name, primary, container = NULL) {
+  subset <- .subsets(x)[[name]]
+  parent <- .parentAssay(subset)
+  if (isTRUE(parent == container))
+    parent <- paste0(container, "/", primary)
   marked <- x
-  .subsets(marked)[[name]] <- .copySubset(.subsets(x)[[name]],
+  .subsets(marked)[[name]] <- .copySubset(subset, parentAssay = parent,
                                           ownsParent = TRUE)
   if (is.null(.linkedHolder(marked, name, primary)))
     return(marked)
@@ -381,7 +389,8 @@
     after <- .storeOwnAssay(after, name, assayName,
                             .subsetAssayView(before, name, assayName,
                                              withDimnames = FALSE))
-    after <- .recordOwnsParent(after, name, assayName)
+    after <- .recordOwnsParent(after, name, assayName,
+                               .parentSubset(before, name))
     message("Subset '", name, "' now stores its own assay '", assayName,
             "'.")
     kept <- c(kept, name)
@@ -569,7 +578,8 @@
     stored <- c(stored, name)
   }
   if (.keepsParentFrom(before, child, removed, owners, stored, root))
-    x <- .recordOwnsParent(x, child, .primaryAssayName(before, child))
+    x <- .recordOwnsParent(x, child, .primaryAssayName(before, child),
+                           .parentSubset(before, removed))
   list(x = x, stored = stored)
 }
 
