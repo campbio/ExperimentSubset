@@ -51,6 +51,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # TEMPORARY: the devel image takes CRAN packages from
+      # cloud.r-project.org, where some downloads fail on the runners
+      # (2026-12-30: generics, four times in a row), so the check stopped
+      # before it reached the package. Use Posit's CRAN mirror, as the
+      # release image and pkgdown.yaml do; this address serves sources only,
+      # so nothing is built for another R version. Remove this step once
+      # cloud.r-project.org works on the runners again.
+      - name: Use Posit's CRAN mirror on Bioconductor devel
+        if: matrix.bioc.name == 'bioc-devel'
+        run: |
+          echo 'options(repos = c(getOption("repos")[names(getOption("repos")) != "CRAN"], CRAN = "https://p3m.dev/cran/latest"))' >> ~/.Rprofile
+          Rscript -e 'getOption("repos")'
+        shell: bash
+
       - name: Install dependencies
         # Resolve everything through BiocManager so versions stay coherent
         # with the container's Bioc (remotes only LISTS the deps).
@@ -58,34 +72,6 @@ jobs:
           BiocManager::install(c("rcmdcheck", "remotes"), update = FALSE, ask = FALSE)
           deps <- remotes::local_package_deps(dependencies = TRUE)
           BiocManager::install(deps, update = FALSE, ask = FALSE)
-        shell: Rscript {0}
-
-      # TEMPORARY: downloads from CRAN have been failing now and then on the
-      # runners (2026-12-30), and the step above tries each one only once
-      # and only warns, so the check stopped at "Packages suggested but not
-      # available". Install what is missing again, dependencies of
-      # dependencies included, as a prebuilt package installs without its
-      # own. Remove this step once the downloads are reliable again.
-      - name: Retry the packages that failed to install
-        run: |
-          deps <- c("rcmdcheck", remotes::local_package_deps(dependencies = TRUE))
-          find_missing <- function() {
-            db <- available.packages(repos = BiocManager::repositories())
-            all <- tools::package_dependencies(
-              deps, db = db, recursive = TRUE,
-              which = c("Depends", "Imports", "LinkingTo"))
-            setdiff(c(deps, unlist(all)), rownames(installed.packages()))
-          }
-          missing <- find_missing()
-          for (wait in c(0, 60, 120)) {
-            if (length(missing) == 0) break
-            message("Not installed, trying again: ", toString(missing))
-            Sys.sleep(wait)
-            BiocManager::install(missing, update = FALSE, ask = FALSE)
-            missing <- find_missing()
-          }
-          if (length(missing) > 0)
-            stop("Not installed: ", toString(missing))
         shell: Rscript {0}
 
       - name: R CMD check
