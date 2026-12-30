@@ -39,6 +39,11 @@ are fixed too:
   from its chain. `.primaryAssayName()` and `.followAssayRenames()` use it
   rather than splitting the name, so `"raw/v2"` with no container stays
   whole.
+- `setSubsetAssay()` still refuses a new name with a `/`, but accepts one
+  the subset already stores, so a kept `"raw/v2"` can be stored back with
+  `setSubsetExperiment()` or replaced (added while building).
+- A `parentAssay` with a name of its own, `c(from = "s")`, resolves without
+  it (added while building: today it can't be read after a "keep").
 - The derived value in `.ownsParent()`, for objects without the slot, also
   covers a stored `"raw/v2"`.
 
@@ -64,8 +69,10 @@ covers the `/` form.
   "which 'x' no longer has".
 - `cbind()`, `rbind()`, `combineCols()` and `combineRows()` stop in the same
   case, across objects.
-- `.reRoot()` stops only when the child doesn't see its primary assay, so
-  it can't keep a copy, and a subset has that name.
+- `.checkReRooted()`, after each child is re-rooted and has stored its
+  copy, stops if it isn't made from the removed subset's parent. That
+  happens only when it can't hold what its new parent names, as the data
+  was gone or is still in an altExp, and a subset has that name.
 
 ### 4. `removeSubset(dependents = "keep")` (`R/dependents.R`)
 

@@ -6,14 +6,12 @@
 #'   should be created. Use \code{ExperimentSubset()} first to convert another
 #'   experiment object.
 #' @param subsetName \code{character(1)} Specify the name of the subset to
-#'   create. It must differ from the names of existing subsets and assays;
-#'   from the parent of a subset that now stores its own copy of it, once
-#'   no assay or subset has that name, as after the assay or subset it was
-#'   made from was removed with \code{dependents = "keep"}; and from the
-#'   assay of a parent written as \code{"subset/assay"} (\code{"scaled"}
-#'   for \code{"s/scaled"}), which \code{removeSubset(dependents = "keep")}
-#'   could make that subset's parent, except for subsets made with
-#'   \code{altExp} and those made from them.
+#'   create. It must differ from the names of existing subsets and assays,
+#'   and can't contain \code{"/"}. It can be the name of what a subset was
+#'   made from and now stores its own copy of, as \code{dependents = "keep"}
+#'   leaves it (see \code{\link{removeSubset}}): that subset keeps reading
+#'   its own copy. If that data is gone and the subset has no copy, as in
+#'   some objects saved by older versions, the name is refused.
 #' @param rows \code{numeric} or \code{character} vector. Specify the rows to
 #'   include in this subset. If \code{missing} or \code{NULL}, all rows are
 #'   included in the subset. Default \code{NULL}.
@@ -177,8 +175,9 @@ setGeneric(
 #'   \code{dgCMatrix}) to store as an \code{assay} in the subset.
 #' @param subsetAssayName \code{character(1)} Specify the name of the new
 #'   \code{assay} against the \code{inputMatrix} parameter. It can't contain
-#'   \code{"/"}. A subset sees its parent's assays as linked assays, so a name
-#'   linked from the parent (for example a main \code{assay}) needs
+#'   \code{"/"}, unless the subset already stores an assay of that name, kept
+#'   from the main object. A subset sees its parent's assays as linked assays,
+#'   so a name linked from the parent (for example a main \code{assay}) needs
 #'   \code{unlink}.
 #' @param unlink \code{TRUE}, \code{FALSE} or a character vector of
 #'   \code{assay} names. Store the \code{assay} even though the subset sees an
@@ -765,9 +764,8 @@ setGeneric(
 #'       instead, with its own copy of the assays, altExps, spatial
 #'       coordinates and trees it saw from the removed subset; one made with
 #'       \code{createSubset(altExp =)} from the removed subset's altExp can
-#'       only be kept if its parent's altExp has the same rows, and one
-#'       whose parent would become a bare name that a subset has can't be
-#'       kept. When a whole altExp is removed, \code{"keep"} is not
+#'       only be kept if its parent's altExp has the same rows. When a
+#'       whole altExp is removed, \code{"keep"} is not
 #'       supported yet.
 #'     \item \code{"remove"} removes them, and every subset made from them,
 #'       with a warning naming them.

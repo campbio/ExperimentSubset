@@ -49,6 +49,16 @@ setParent <- function(es, subsetName, parent) {
   ExperimentSubset:::`.subsets<-`(es, subsets)
 }
 
+# es with the ownsParent that subset subsetName records set to value, NA as
+# in an object saved before the slot existed
+setOwnsParent <- function(es, subsetName, value) {
+  subsets <- ExperimentSubset:::.subsets(es)
+  subsets[[subsetName]] <- ExperimentSubset:::.copySubset(
+    subsets[[subsetName]], ownsParent = value
+  )
+  ExperimentSubset:::`.subsets<-`(es, subsets)
+}
+
 test_that("ExperimentSubset() wraps a SingleCellExperiment", {
   es <- ExperimentSubset(sce_chcl)
   expect_true(validObject(es))
@@ -2317,12 +2327,12 @@ test_that("Saved objects whose subsets record bare parents work", {
   expect_equal(as.matrix(assay(es, "child")), stored[1:2, 1:2])
   expect_equal(subsetParent(es, "child"),
                list("stored", "s1", "counts"))
-  # the old parent is qualified first, and a new subset can't take its
-  # assay's name, as removeSubset(dependents = "keep") would make it bare
-  expect_error(createSubset(es, "stored", rows = 10:20, cols = 10:20),
-               "which subset 'child' was made from as 's1/stored'.",
-               fixed = TRUE)
-  expect_equal(as.matrix(assay(es, "child")), stored[1:2, 1:2])
+  # the old parent is qualified first, so a new subset can have its assay's
+  # name (#153)
+  named <- createSubset(es, "stored", rows = 10:20, cols = 10:20)
+  expect_equal(as.matrix(assay(named, "child")), stored[1:2, 1:2])
+  expect_equal(subsetParent(named, "child"),
+               list("s1/stored", "s1", "counts"))
   # a subset of another name qualifies it too
   es <- createSubset(es, "other", rows = 10:20, cols = 10:20)
   expect_equal(as.matrix(assay(es, "child")), stored[1:2, 1:2])
@@ -2365,8 +2375,9 @@ test_that("Qualified names that don't exist give clear errors", {
   # the setter
   expect_error(assay(es, "nope/counts", subsetAssayName = "x"),
                regexp = "existing subset")
+  # split at the first "/", as only an assay's name can have one (#153)
   expect_error(assay(es, "s1/a/b", subsetAssayName = "x"),
-               regexp = "existing subset")
+               regexp = "already names")
   # getSubsetAssay() names its own argument, subsetName, not assay()'s i
   expect_error(getSubsetAssay(es, "counts", subsetAssayName = "x"),
                regexp = "'subsetName' must be")
@@ -7238,35 +7249,43 @@ test_that("Objects saved before the ownsParent slot still work (#128)", {
   }
 })
 
-test_that("A new subset can't take a kept subset's removed parent (#144)", {
+# Checks that creating subset subsetName in es changes nothing that es's
+# subsets see, and that the new subset reads parentAssay; returns es with it
+expectNameAccepted <- function(es, subsetName, parentAssay) {
+  seen <- subsetViews(es)
+  parents <- lapply(subsetNames(es), function(name) subsetParent(es, name))
+  want <- assay(es, parentAssay)[2:3, 1:2]
+  out <- createSubset(es, subsetName, rows = 2:3, cols = 1:2,
+                      parentAssay = parentAssay)
+  expect_equal(subsetViews(out, subsetNames(es)), seen)
+  expect_equal(lapply(subsetNames(es), function(name) subsetParent(out, name)),
+               parents)
+  expect_equal(assay(out, subsetName), want)
+  expect_equal(subsetParent(out, subsetName)[[1]], parentAssay)
+  out
+}
+
+test_that("A new subset can have a kept subset's removed parent (#153)", {
   es <- makeParentEs()
   suppressMessages(assay(es, "counts", dependents = "keep") <- NULL)
-  msg <- paste0("'subsetName' must differ from 'counts', which subset 's' ",
-                "was made from and now stores its own copy of.")
-  expect_error(createSubset(es, "counts", rows = 1:2, cols = 1:2,
-                            parentAssay = "logcounts"),
-               msg, fixed = TRUE)
+  es <- expectNameAccepted(es, "counts", "logcounts")
   expect_equal(subsetParent(es, "s"), list("counts"))
-  # the name is free once no subset holds that parent
-  freed <- suppressWarnings(removeSubset(es, "s", dependents = "remove"))
-  expect_no_error(freed <- createSubset(freed, "counts", rows = 1:2,
-                                        cols = 1:2, parentAssay = "logcounts"))
-  expect_equal(subsetParent(freed, "counts"), list("logcounts"))
+  # the summary tells s's own copy from the subset called counts
+  expect_match(summaryLine(es, "s"), "counts (own copy)", fixed = TRUE)
+  # a subset made from "counts" is made from the subset, not from s's copy
+  es <- createSubset(es, "z", rows = 1, cols = 1:2, parentAssay = "counts")
+  expect_equal(subsetParent(es, "z"), list("counts", "logcounts"))
 })
 
-test_that("A new subset can't take a renamed parent held as a copy (#144)", {
+test_that("A new subset can have a renamed parent held as a copy (#153)", {
   # v stores its own counts; once the main counts is renamed, v holds it
   es <- makeOwnCopyEs()
   assayNames(es)[assayNames(es) == "counts"] <- "raw"
   expect_equal(subsetParent(es, "v"), list("counts"))
-  expect_error(createSubset(es, "counts", rows = 1:2, cols = 1:2,
-                            parentAssay = "logcounts"),
-               paste0("'subsetName' must differ from 'counts', which subset ",
-                      "'v' was made from and now stores its own copy of."),
-               fixed = TRUE)
+  expectNameAccepted(es, "counts", "logcounts")
 })
 
-test_that("Combining can't bring in a kept subset's removed parent (#144)", {
+test_that("Combined objects can share a kept subset's parent name (#153)", {
   kept <- makeParentEs()
   suppressMessages(assay(kept, "counts", dependents = "keep") <- NULL)
   m <- assay(kept, "logcounts")
@@ -7274,21 +7293,27 @@ test_that("Combining can't bring in a kept subset's removed parent (#144)", {
   other <- ExperimentSubset(SingleCellExperiment(list(logcounts = m)))
   other <- createSubset(other, "counts", rows = 1:2, cols = 1:2,
                         parentAssay = "logcounts")
-  msg <- paste0("'counts' is a subset in one object, and in another the ",
-                "parent that subset 's' was made from and now stores its ",
-                "own copy of. Create the subset under a different name ",
-                "before combining.")
-  expect_error(cbind(kept, other), msg, fixed = TRUE)
-  expect_error(cbind(other, kept), msg, fixed = TRUE)
-  expect_error(combineCols(kept, other), msg, fixed = TRUE)
   byRows <- assay(kept, "logcounts")
   rownames(byRows) <- paste0("h", seq_len(nrow(byRows)))
   below <- ExperimentSubset(SingleCellExperiment(list(logcounts = byRows)))
   below <- createSubset(below, "counts", rows = 1:2, cols = 1:2,
                         parentAssay = "logcounts")
-  expect_error(rbind(kept, below), msg, fixed = TRUE)
-  expect_error(rbind(below, kept), msg, fixed = TRUE)
-  expect_error(combineRows(kept, below), msg, fixed = TRUE)
+  # combineCols() and combineRows() return DelayedMatrix assays
+  plainViews <- function(es) {
+    lapply(subsetViews(es, subsetNames(kept)), lapply, as.matrix)
+  }
+  seen <- plainViews(kept)
+  results <- list(cbind(kept, other), cbind(other, kept),
+                  combineCols(kept, other), rbind(kept, below),
+                  rbind(below, kept), combineRows(kept, below))
+  for (i in seq_along(results)) {
+    combined <- results[[i]]
+    expect_equal(plainViews(combined), seen, info = paste(i))
+    expect_equal(subsetParent(combined, "s"), list("counts"), info = paste(i))
+    source <- if (i <= 3) other else below
+    expect_equal(as.matrix(assay(combined, "counts")),
+                 as.matrix(assay(source, "counts")), info = paste(i))
+  }
   # a main assay of that name is fine: s keeps reading its own copy
   other <- removeSubset(other, "counts")
   assay(other, "counts") <- m * 0
@@ -7296,7 +7321,7 @@ test_that("Combining can't bring in a kept subset's removed parent (#144)", {
   expect_equal(assay(combined, "s"), assay(kept, "s"))
 })
 
-test_that("A new subset can't take a re-rooted subset's parent (#144)", {
+test_that("A new subset can have a re-rooted subset's parent (#153)", {
   # c, made from P's own x, holds x once P is removed: x was never a main
   # assay
   es <- makeParentEs()
@@ -7306,11 +7331,7 @@ test_that("A new subset can't take a re-rooted subset's parent (#144)", {
   before <- assay(es, "c")
   suppressMessages(es <- removeSubset(es, "P", dependents = "keep"))
   expect_equal(subsetParent(es, "c"), list("x"))
-  expect_error(createSubset(es, "x", rows = 1:2, cols = 1:2,
-                            parentAssay = "logcounts"),
-               paste0("'subsetName' must differ from 'x', which subset 'c' ",
-                      "was made from and now stores its own copy of."),
-               fixed = TRUE)
+  es <- expectNameAccepted(es, "x", "logcounts")
   expect_equal(assay(es, "c"), before)
 })
 
@@ -7326,39 +7347,22 @@ makeQualifiedHeldEs <- function() {
   es
 }
 
-test_that("A new subset can't take a qualified parent's assay (#150)", {
+test_that("A new subset can have a qualified parent's assay name (#153)", {
   # t is made from "s/scaled", which s stores itself
-  es <- makeParentEs()
-  expect_error(createSubset(es, "scaled", rows = 1:2, cols = 1:2,
-                            parentAssay = "counts"),
-               paste0("'subsetName' must differ from 'scaled', which subset ",
-                      "'t' was made from as 's/scaled'."),
-               fixed = TRUE)
-  # an assay linked from the main object is a main assay name already
-  es <- createSubset(es, "x", rows = 1:2, cols = 1:2,
-                     parentAssay = "s/logcounts")
-  expect_false("logcounts" %in% ExperimentSubset:::.reservedParentNames(es))
-  # the name is free once no subset is made from "s/scaled"
-  freed <- removeSubset(es, "t")
-  expect_no_error(createSubset(freed, "scaled", rows = 1:2, cols = 1:2,
-                               parentAssay = "counts"))
+  es <- expectNameAccepted(makeParentEs(), "scaled", "counts")
+  seen <- subsetViews(es, c("t", "scaled"))
+  suppressMessages(es <- removeSubset(es, "s", dependents = "keep"))
+  expect_equal(subsetParent(es, "t"), list("scaled"))
+  expect_equal(subsetViews(es, c("t", "scaled"))$t["scaled"],
+               seen$t["scaled"])
+  expect_equal(assay(es, "scaled"), seen$scaled$counts)
+  # y holds its own copy of "s/counts"
+  held <- makeQualifiedHeldEs()
+  expect_equal(subsetParent(held, "y"), list("s/counts", "s", "raw"))
+  expectNameAccepted(held, "counts", "lc")
 })
 
-test_that("A new subset can't take a held qualified parent's assay (#150)", {
-  es <- makeQualifiedHeldEs()
-  expect_equal(subsetParent(es, "y"), list("s/counts", "s", "raw"))
-  expect_error(createSubset(es, "counts", rows = 1:2, cols = 1:2,
-                            parentAssay = "lc"),
-               paste0("'subsetName' must differ from 'counts', which subset ",
-                      "'y' was made from as 's/counts'."),
-               fixed = TRUE)
-  # the name is free once no subset holds that parent
-  freed <- removeSubset(es, "y")
-  expect_no_error(createSubset(freed, "counts", rows = 1:2, cols = 1:2,
-                               parentAssay = "lc"))
-})
-
-test_that("A kept subset's own assay held as a qualified parent (#150)", {
+test_that("A kept subset's own assay held as a qualified parent (#153)", {
   # t, made from "s/scaled", holds it once s drops scaled
   es <- makeParentEs()
   seen <- assay(es, "t")
@@ -7368,45 +7372,29 @@ test_that("A kept subset's own assay held as a qualified parent (#150)", {
     es <- setSubsetExperiment(es, "s", value, dependents = "keep")
   )
   expect_equal(subsetParent(es, "t"), list("s/scaled", "s", "counts"))
-  expect_error(createSubset(es, "scaled", rows = 1:2, cols = 1:2,
-                            parentAssay = "counts"),
-               "which subset 't' was made from as 's/scaled'.", fixed = TRUE)
+  es <- expectNameAccepted(es, "scaled", "counts")
   suppressMessages(es <- removeSubset(es, "s", dependents = "keep"))
   expect_equal(subsetParent(es, "t"), list("scaled"))
-  expect_error(createSubset(es, "scaled", rows = 1:2, cols = 1:2,
-                            parentAssay = "counts"),
-               paste0("'subsetName' must differ from 'scaled', which subset ",
-                      "'t' was made from and now stores its own copy of."),
-               fixed = TRUE)
   expect_equal(assay(es, "t"), seen)
 })
 
-test_that("Combining can't bring in a qualified parent's assay (#150)", {
+test_that("A combined object can have a qualified parent's assay (#153)", {
   kept <- makeQualifiedHeldEs()
   m <- assay(kept, "lc")
   colnames(m) <- paste0("d", seq_len(ncol(m)))
   other <- ExperimentSubset(SingleCellExperiment(list(raw = m, lc = m)))
   other <- createSubset(other, "counts", rows = 1:2, cols = 1:2,
                         parentAssay = "lc")
-  msg <- paste0("'counts' is a subset in one object, and in another the ",
-                "assay that subset 'y' was made from as 's/counts'. Create ",
-                "the subset under a different name before combining.")
-  expect_error(cbind(kept, other), msg, fixed = TRUE)
-  expect_error(combineCols(other, kept), msg, fixed = TRUE)
+  for (combined in list(cbind(kept, other), combineCols(other, kept))) {
+    expect_equal(assay(combined, "y"), assay(kept, "y"))
+    expect_equal(subsetParent(combined, "y"), list("s/counts", "s", "raw"))
+    # combineCols() returns a DelayedMatrix
+    expect_equal(as.matrix(assay(combined, "counts")),
+                 as.matrix(assay(other, "counts")))
+  }
 })
 
-test_that("A main assay named with a \"/\" reserves nothing (#150)", {
-  sce <- sce_chcl
-  assay(sce, "raw/v2") <- assay(sce, "counts")
-  es <- ExperimentSubset(sce)
-  es <- createSubset(es, "t", rows = 1:5, cols = 1:4,
-                     parentAssay = "raw/v2")
-  es <- createSubset(es, "v2", rows = 1:3, cols = 1:3)
-  expect_true("v2" %in% subsetNames(es))
-  expect_equal(subsetParent(es, "t"), list("raw/v2"))
-})
-
-test_that("A qualified parent's assay stays reserved up its chain (#150)", {
+test_that("A held parent stays the subset's own up its chain (#153)", {
   # y is made from "r/counts", r from q, q from counts
   es <- makeParentEs()
   es <- createSubset(es, "q", rows = 1:4, cols = 1:8, parentAssay = "counts")
@@ -7417,56 +7405,327 @@ test_that("A qualified parent's assay stays reserved up its chain (#150)", {
     es <- setSubsetAssay(es, "y", own, "counts", unlink = TRUE)
   )
   assayNames(es) <- c("raw", "lc")
+  es <- createSubset(es, "counts", rows = 3:4, cols = 5:6, parentAssay = "lc")
+  new <- assay(es, "counts")
   for (removed in c("r", "q")) {
     suppressMessages(es <- removeSubset(es, removed, dependents = "keep"))
-    expect_error(createSubset(es, "counts", rows = 1:2, cols = 1:2,
-                              parentAssay = "lc"),
-                 "'subsetName' must differ from 'counts', which subset 'y'",
-                 fixed = TRUE, info = removed)
     expect_equal(assay(es, "y"), own, info = removed)
+    expect_equal(assay(es, "counts"), new, info = removed)
   }
   expect_equal(subsetParent(es, "y"), list("counts"))
 })
 
-test_that("A subset can't be kept made from another subset's name (#150)", {
-  # the subset scaled exists before t2 is made from "s/scaled"
+# makeParentEs() with a subset scaled that exists before t2 is made from
+# "s/scaled", t2's sibling t, and a subset made from t2, once s is removed
+# with dependents = "keep"; scaled is made from scaledFrom
+makeSharedNameEs <- function(scaledFrom = "counts") {
   es <- makeParentEs()
-  es <- removeSubset(es, "t")
-  es <- createSubset(es, "scaled", rows = 1:2, cols = 1:2,
-                     parentAssay = "counts")
+  if (scaledFrom != "t")
+    es <- removeSubset(es, "t")
+  es <- createSubset(es, "scaled", rows = 1:2, cols = 2:3,
+                     parentAssay = scaledFrom)
   es <- createSubset(es, "t2", rows = 1:2, cols = 1:3,
                      parentAssay = "s/scaled")
-  expect_error(removeSubset(es, "s", dependents = "keep"),
-               paste0("Subset 't2' can't be kept: it would be made from ",
-                      "'scaled', which is a subset. Remove subset 'scaled' ",
-                      "first, or use dependents = \"remove\"."),
-               fixed = TRUE)
-  # removing it first keeps t2
-  seen <- assay(es, "t2")
-  es <- removeSubset(es, "scaled")
-  suppressMessages(es <- removeSubset(es, "s", dependents = "keep"))
-  expect_equal(assay(es, "t2"), seen)
+  if (scaledFrom != "t")
+    es <- createSubset(es, "t", rows = 2:3, cols = 2:4,
+                       parentAssay = "s/scaled")
+  createSubset(es, "below", rows = 2, cols = 2:3, parentAssay = "t2")
+}
+
+test_that("A subset is kept when a subset has its parent's name (#153)", {
+  # with scaled made from t, a walk that took t's parent for the subset
+  # scaled would never end
+  for (from in c("counts", "t")) {
+    es <- makeSharedNameEs(from)
+    names <- c("scaled", "t2", "t", "below")
+    seen <- lapply(names, function(name) assay(es, name))
+    expect_message(es <- removeSubset(es, "s", dependents = "keep"),
+                   "Subset 't2' now stores its own assay", fixed = TRUE) |>
+      suppressMessages()
+    expect_equal(lapply(names, function(name) assay(es, name)), seen,
+                 info = from)
+    expect_equal(subsetParent(es, "t2"), list("scaled"), info = from)
+    expect_equal(subsetParent(es, "t"), list("scaled"), info = from)
+    expect_equal(subsetParent(es, "below"), list("t2", "scaled"), info = from)
+    expect_equal(subsetParent(es, "scaled")[[1]], from, info = from)
+    expect_true(validObject(es))
+  }
 })
 
-test_that("Subsets below an altExp subset don't reserve or stop (#150)", {
+test_that("A shared parent name survives later changes (#153)", {
+  es <- suppressMessages(removeSubset(makeSharedNameEs(), "s",
+                                      dependents = "keep"))
+  names <- c("scaled", "t2", "t", "below")
+  views <- function(x) lapply(names, function(name) assay(x, name))
+  seen <- views(es)
+  expect_equal(views(updateObject(es)), seen)
+  renamed <- es
+  assayNames(renamed) <- c("raw", "lc")
+  expect_equal(views(renamed), seen)
+  expect_equal(subsetParent(renamed, "scaled"), list("raw"))
+  expect_equal(subsetParent(renamed, "t2"), list("scaled"))
+  # columns c3 to c10 of the main object hold every column but t2's first
+  cut <- es[, 3:10]
+  expect_equal(assay(cut, "t2"), assay(es, "t2")[, 2:3])
+  expect_equal(assay(cut, "t"), assay(es, "t")[, subsetColnames(cut, "t")])
+  expect_equal(assay(cut, "scaled"),
+               assay(es, "scaled")[, subsetColnames(cut, "scaled"),
+                                   drop = FALSE])
+  # removing t2 keeps the subset made from it, now holding scaled itself
+  removed <- suppressMessages(removeSubset(es, "t2", dependents = "keep"))
+  expect_equal(subsetParent(removed, "below"), list("scaled"))
+  expect_equal(assay(removed, "below"), assay(es, "below"))
+  # removing the subset scaled removes nothing else
+  expect_equal(subsetNames(removeSubset(es, "scaled")),
+               setdiff(subsetNames(es), "scaled"))
+})
+
+test_that("Kept siblings keep their altExps beside a shared name (#153)", {
+  es <- makeAdtEs()
+  suppressMessages(
+    es <- setSubsetAssay(es, "clean", assay(es, "clean") * 2, "scaled")
+  )
+  for (name in c("a", "b"))
+    es <- createSubset(es, name, rows = 1:4, cols = 1:5,
+                       parentAssay = "clean/scaled")
+  es <- createSubset(es, "scaled", rows = 1:2, cols = 1:2, parentAssay = "b")
+  adt <- lapply(c("a", "b", "scaled"), function(name) {
+    assay(altExp(es, "ADT", subsetName = name), "clr")
+  })
+  seen <- lapply(c("a", "b", "scaled"), function(name) assay(es, name))
+  suppressMessages(es <- removeSubset(es, "clean", dependents = "keep"))
+  expect_equal(lapply(c("a", "b", "scaled"), function(name) assay(es, name)),
+               seen)
+  expect_equal(lapply(c("a", "b", "scaled"), function(name) {
+    assay(altExp(es, "ADT", subsetName = name), "clr")
+  }), adt)
+})
+
+test_that("Subsets below an altExp subset can share a name (#150)", {
   # c's parent names an assay of ADT, never a subset
   es <- makeAdtEs()
   es <- createSubset(es, "adt", rows = 1:3, cols = 1:10, altExp = "ADT")
   es <- setSubsetAssay(es, "adt", assay(es, "adt") * 2, "x2")
   es <- createSubset(es, "c", rows = 1:2, cols = 1:4, parentAssay = "adt/x2")
   seen <- assay(es, "c")
-  expect_false("x2" %in% ExperimentSubset:::.reservedParentNames(es))
   es <- createSubset(es, "x2", rows = 1:2, cols = 1:2, parentAssay = "counts")
   suppressMessages(es <- removeSubset(es, "adt", dependents = "keep"))
   expect_equal(subsetParent(es, "c")[[1]], "ADT/x2")
   expect_equal(assay(es, "c"), seen)
 })
 
-test_that("Objects saved before the ownsParent slot reserve it too (#144)", {
+test_that("Objects saved before the ownsParent slot take the name too (#153)", {
   old <- readRDS(test_path("fixtures", "es-1.25.3.rds"))
   for (es in list(old, updateObject(old))) {
-    expect_error(createSubset(es, "counts", rows = 1:2, cols = 1:2),
-                 "'subsetName' must differ from 'counts', which subset",
-                 fixed = TRUE)
+    es <- expectNameAccepted(es, "counts", "logcounts")
+    expect_equal(subsetParent(es, "s"), list("counts"))
   }
+})
+
+# An object with the main assays counts and "raw/v2", and subsets t, made
+# from "raw/v2", and tt, made from t
+makeSlashEs <- function() {
+  m <- matrix(as.numeric(1:40), nrow = 4,
+              dimnames = list(paste0("g", 1:4), paste0("c", 1:10)))
+  es <- ExperimentSubset(list(counts = m, "raw/v2" = m * 2))
+  es <- createSubset(es, "t", rows = 1:3, cols = 2:7, parentAssay = "raw/v2")
+  createSubset(es, "tt", rows = 2:3, cols = 2:4, parentAssay = "t")
+}
+
+test_that("A subset of a main assay named with a \"/\" is kept (#153)", {
+  es <- makeSlashEs()
+  seen <- lapply(c("t", "tt"), function(name) assay(es, name))
+  suppressMessages(assay(es, "raw/v2", dependents = "keep") <- NULL)
+  # a subset raw, or v2, doesn't take the parent's place
+  es <- createSubset(es, "raw", rows = 1:2, cols = 5:6)
+  es <- createSubset(es, "v2", rows = 1:2, cols = 5:6)
+  expect_equal(lapply(c("t", "tt"), function(name) assay(es, name)), seen)
+  expect_equal(subsetParent(es, "t"), list("raw/v2"))
+  expect_equal(subsetParent(es, "tt"), list("t", "raw/v2"))
+  # nor when t's parent is recorded as in objects without the slot
+  old <- setOwnsParent(es, "t", NA)
+  expect_equal(assay(old, "t"), seen[[1]])
+  # another assay called v2 being renamed doesn't touch t
+  assay(es, "v3") <- assay(es, "counts")
+  assayNames(es)[assayNames(es) == "v3"] <- "v4"
+  expect_equal(assay(es, "t"), seen[[1]])
+  suppressMessages(es <- removeSubset(es, "t", dependents = "keep"))
+  expect_equal(assay(es, "tt"), seen[[2]])
+  expect_equal(subsetParent(es, "tt"), list("raw/v2"))
+})
+
+test_that("A kept assay with a \"/\" can be stored back (#153)", {
+  es <- makeSlashEs()
+  suppressMessages(assay(es, "raw/v2", dependents = "keep") <- NULL)
+  value <- getSubsetExperiment(es, "t")
+  expect_equal(subsetViews(setSubsetExperiment(es, "t", value)),
+               subsetViews(es))
+  # t stores it already, so it can be replaced, unlike a new such name
+  changed <- assay(es, "t") + 1
+  es <- setSubsetAssay(es, "t", changed, "raw/v2")
+  expect_equal(assay(es, "t"), changed)
+  expect_error(setSubsetAssay(es, "t", changed, "raw/v3"),
+               "can't contain '/'", fixed = TRUE)
+})
+
+test_that("A parentAssay with a name of its own works (#153)", {
+  es <- makeParentEs()
+  es <- createSubset(es, "x", rows = 1:2, cols = 1:3,
+                     parentAssay = c(from = "s"))
+  es <- createSubset(es, "y", rows = 1:2, cols = 1:3,
+                     parentAssay = c(from = "s/scaled"))
+  seen <- lapply(c("x", "y"), function(name) assay(es, name))
+  renamed <- es
+  assayNames(renamed) <- c("raw", "lc")
+  expect_equal(lapply(c("x", "y"), function(name) assay(renamed, name)), seen)
+  suppressMessages(es <- removeSubset(es, "s", dependents = "keep"))
+  expect_equal(lapply(c("x", "y"), function(name) assay(es, name)), seen)
+})
+
+test_that("Subsets follow a main assay renamed to have a \"/\" (#153)", {
+  es <- makeParentEs()
+  es <- createSubset(es, "x", rows = 1:2, cols = 1:3, parentAssay = "s/counts")
+  seen <- lapply(c("s", "x", "u"), function(name) assay(es, name))
+  assayNames(es) <- c("raw/v2", "logcounts")
+  expect_equal(lapply(c("s", "x", "u"), function(name) assay(es, name)), seen)
+  expect_equal(subsetParent(es, "x"), list("s/raw/v2", "s", "raw/v2"))
+  # and back, with a subset raw, which "raw/v2" doesn't name an assay of
+  es <- createSubset(es, "raw", rows = 1:2, cols = 1:2,
+                     parentAssay = "logcounts")
+  assayNames(es) <- c("counts", "logcounts")
+  expect_equal(lapply(c("s", "x", "u"), function(name) assay(es, name)), seen)
+  expect_equal(subsetParent(es, "x"), list("s/counts", "s", "counts"))
+})
+
+test_that("An assay with a \"/\" can be named as seen in a subset (#153)", {
+  es <- makeSlashEs()
+  es <- createSubset(es, "s", rows = 1:3, cols = 1:6)
+  linked <- assay(es, "raw/v2")[1:3, 1:6]
+  expect_equal(assay(es, "s/raw/v2"), linked)
+  expect_equal(assay(es, "s", subsetAssayName = "raw/v2"), linked)
+  es <- createSubset(es, "x", rows = 1:2, cols = 2:3, parentAssay = "s/raw/v2")
+  expect_equal(assay(es, "x"), linked[1:2, 2:3])
+  expect_equal(subsetParent(es, "x"), list("s/raw/v2", "s", "counts"))
+  # storing under such a name is still refused
+  expect_error(assay(es, "s/raw/v2") <- linked, "can't contain '/'",
+               fixed = TRUE)
+})
+
+test_that("A subset can be made from an altExp's assay with a \"/\" (#153)", {
+  sce <- makeAdtEs()
+  adt <- altExp(sce, "ADT")
+  assay(adt, "raw/v2") <- assay(adt, "counts") * 3
+  altExp(sce, "ADT") <- adt
+  es <- createSubset(sce, "a", rows = 1:3, cols = 2:5, altExp = "ADT",
+                     parentAssay = "raw/v2")
+  want <- assay(adt, "raw/v2")[1:3, 2:5]
+  expect_equal(assay(es, "a"), want)
+  expect_equal(subsetParent(es, "a"), list("ADT/raw/v2"))
+  # a subset raw would be taken for the one a was made from
+  expect_error(createSubset(es, "raw", rows = 1:2, cols = 1:2),
+               paste0("'subsetName' must differ from 'raw': subset 'a' was ",
+                      "made from 'raw/v2', and would be read as made from ",
+                      "the new subset."),
+               fixed = TRUE)
+  # once a holds its own copy, it isn't
+  assay(adt, "raw/v2") <- NULL
+  suppressMessages(altExp(es, "ADT", dependents = "keep") <- adt)
+  es <- createSubset(es, "raw", rows = 1:2, cols = 1:2)
+  expect_equal(assay(es, "a"), want)
+})
+
+test_that("An altExp's assay with a \"/\" isn't kept as a subset's (#153)", {
+  # a is made from clean's view of ADT's "raw/v2", which ADT still has once
+  # clean is removed, so a has no copy, and "raw/v2" would name subset raw's
+  es <- makeAdtEs(cleanClr = FALSE)
+  adt <- altExp(es, "ADT")
+  assay(adt, "raw/v2") <- assay(adt, "counts") * 3
+  altExp(es, "ADT") <- adt
+  es <- createSubset(es, "a", rows = 1:3, cols = 2:5, altExp = "ADT",
+                     parentAssay = "clean/raw/v2")
+  want <- assay(es, "a")
+  expect_equal(want, assay(adt, "raw/v2")[1:3, 4:7])
+  shared <- createSubset(es, "raw", rows = 1:2, cols = 1:2)
+  expect_error(removeSubset(shared, "clean", dependents = "keep"),
+               "Subset 'a' can't be kept: it would be made from 'raw'",
+               fixed = TRUE)
+  es <- removeSubset(es, "clean", dependents = "keep")
+  expect_equal(assay(es, "a"), want)
+})
+
+# makeParentEs() without its main counts and without a copy of it in s, as
+# a version before dependents could leave it: s and u can't be read
+makeGoneParentEs <- function() {
+  es <- setParent(makeParentEs(), "s", "gone")
+  removeSubset(es, "t")
+}
+
+test_that("A subset can't take the place of a parent that is gone (#153)", {
+  es <- makeGoneParentEs()
+  expect_error(assay(es, "s"), "'gone' is not an assay of subset 's'.",
+               fixed = TRUE)
+  expect_error(createSubset(es, "gone", rows = 2:4, cols = 3:9),
+               paste0("'subsetName' must differ from 'gone': subset 's' was ",
+                      "made from 'gone', which 'x' no longer has, and would ",
+                      "be read as made from the new subset."),
+               fixed = TRUE)
+  # nor "raw" that of "raw/v2"
+  expect_error(createSubset(setParent(es, "s", "raw/v2"), "raw", rows = 1:2,
+                            cols = 1:2),
+               "'subsetName' must differ from 'raw'", fixed = TRUE)
+  # the name is free once s is removed
+  freed <- removeSubset(es, c("s", "u"))
+  freed <- createSubset(freed, "gone", rows = 2:4, cols = 3:9)
+  expect_equal(subsetParent(freed, "gone"), list("counts"))
+  # s can be read again once the main assay is back
+  assay(es, "gone") <- assay(es, "counts")
+  expect_equal(assay(es, "s"), assay(es, "counts")[1:3, 2:7])
+})
+
+test_that("Combining can't take the place of a parent that is gone (#153)", {
+  es <- makeGoneParentEs()
+  m <- assay(es, "counts")
+  colnames(m) <- paste0("d", seq_len(ncol(m)))
+  other <- ExperimentSubset(
+    SingleCellExperiment(list(counts = m, logcounts = m))
+  )
+  other <- createSubset(other, "gone", rows = 1:2, cols = 1:2)
+  msg <- paste0("'gone' is a subset in one object, and in another subset 's' ",
+                "was made from 'gone', which that object no longer has, and ",
+                "would be read as made from it. Create the subset under a ",
+                "different name before combining.")
+  expect_error(cbind(es, other), msg, fixed = TRUE)
+  expect_error(combineCols(other, es), msg, fixed = TRUE)
+})
+
+test_that("A subset with no data can't be kept under a subset's name (#153)", {
+  # c was made from "s/gone", which neither has any more
+  es <- createSubset(makeParentEs(), "c", rows = 1:2, cols = 1:2,
+                     parentAssay = "s/scaled")
+  es <- setParent(es, "c", "s/gone")
+  es <- createSubset(es, "gone", rows = 1:2, cols = 1:2)
+  before <- es
+  expect_error(removeSubset(es, "s", dependents = "keep"),
+               paste0("Subset 'c' can't be kept: it would be made from ",
+                      "'gone', which is a subset. Remove subset 'gone' ",
+                      "first, or use dependents = \"remove\"."),
+               fixed = TRUE)
+  expect_identical(es, before)
+})
+
+test_that(".missingParent() gives the name a parent lacks (#148)", {
+  missingParent <- ExperimentSubset:::.missingParent
+  es <- makeParentEs()
+  # parents that resolve: a main assay, "subset/assay" and a subset
+  for (name in subsetNames(es))
+    expect_null(missingParent(es, name), info = name)
+  expect_equal(missingParent(setParent(es, "s", "gone"), "s"), "gone")
+  expect_equal(missingParent(setParent(es, "s", "raw/v2"), "s"), "raw")
+  # a parent the subset holds itself
+  suppressMessages(assay(es, "counts", dependents = "keep") <- NULL)
+  expect_null(missingParent(es, "s"))
+  # a bare parent of a subset made from an altExp names the altExp's assay
+  adt <- createSubset(makeAdtEs(), "a", rows = 1:3, cols = 1:4,
+                      altExp = "ADT")
+  expect_null(missingParent(adt, "a"))
 })

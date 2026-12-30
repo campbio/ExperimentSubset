@@ -89,11 +89,12 @@
            "called '", hidden[1], "'. Rename it first.")
     if (is.null(parent))
       next
+    container <- .parentSubset(before, name)
     # made from subset P, it found its primary assay through P: if it
     # stores its own copy of a renamed one that P sees linked, it records
     # "P/assay" and holds its own parent data (#145); otherwise it follows
     # the rename through P
-    if (parent %in% subsetNames(before)) {
+    if (isTRUE(parent == container)) {
       if (!.isUnnamed(primary) && primary %in% names(renamed)
           && .assayOwners(before, parent)[primary] %in% ""
           && (.ownsParent(before, name) || owners[primary] %in% name)) {
@@ -104,14 +105,12 @@
       }
       next
     }
-    parts <- .splitQualified(parent)
-    bare <- parent %in% names(renamed)
-    if (!bare && (is.null(parts) || !parts[2] %in% names(renamed)))
+    assayName <- .assayPart(parent, container)
+    if (!assayName %in% names(renamed))
       next
-    assayName <- if (bare) parent else parts[2]
     # P stores its own, which isn't renamed
-    if (!bare
-        && !identical(.assayOwners(before, parts[1])[[assayName]], ""))
+    if (!is.null(container)
+        && !identical(.assayOwners(before, container)[[assayName]], ""))
       next
     if (.ownsParent(before, name) || owners[assayName] %in% name) {
       holding[name] <- assayName
@@ -121,7 +120,8 @@
     # names, the first is the assay a version that recorded the first
     # assay's name as the default parent meant (#137)
     newName <- renamed[[match(assayName, names(renamed))]]
-    parent <- if (bare) newName else paste0(parts[1], "/", newName)
+    parent <- if (is.null(container)) newName else
+      paste0(container, "/", newName)
     .subsets(after)[[name]] <- .copySubset(subset, parentAssay = parent)
   }
   for (name in names(holding))
@@ -441,8 +441,9 @@
 
 # x without the subsets in named, each removed in turn from the top down,
 # after the subsets made directly from it are made from its parent instead
-# (.reRoot()) and store what they saw from it (.keepSeen()). Subsets that
-# are removed later say nothing about what they stored.
+# (.reRoot()) and store what they saw from it (.keepSeenAssays(),
+# .keepSeen()). Subsets that are removed later say nothing about what they
+# stored.
 .removeKeeping <- function(x, named) {
   depth <- vapply(named, function(name) length(.subsetChain(x, name)),
                   integer(1))
@@ -451,11 +452,20 @@
       identical(.parentSubset(x, name), removed)
     }, subsetNames(x))
     before <- x
-    for (child in children)
+    up <- .parentSubset(before, removed)
+    stored <- list()
+    # each child holds what its new parent names before the next is
+    # changed, so no parent walk can take a bare one for a subset's name
+    for (child in children) {
       x <- .reRoot(before, x, child, removed)
+      seen <- .keepSeenAssays(before, x, child, removed)
+      x <- seen$x
+      stored[[child]] <- seen$stored
+      .checkReRooted(x, child, up)
+    }
     x <- .withoutSubsets(x, removed)
     for (child in children)
-      x <- .keepSeen(before, x, child, removed,
+      x <- .keepSeen(before, x, child, removed, stored[[child]],
                      quiet = child %in% named)
   }
   x
@@ -487,18 +497,24 @@
   if (is.null(.rootAltExp(subset))
       && .madeFromLinked(before, removed, primary))
     parentAssay <- .parentAssay(parent)
-  else if (is.null(up) && is.null(altExp)
-           && primary %in% setdiff(subsetNames(x), removed))
-    # a bare parent naming a subset would be read as made from it; new
-    # subsets can't take that name (#150), but one may have it already
-    stop("Subset '", child, "' can't be kept: it would be made from '",
-         primary, "', which is a subset. Remove subset '", primary,
-         "' first, or use dependents = \"remove\".")
   .subsets(x)[[child]] <- .copySubset(subset, rowIndices = rows,
                                       colIndices = cols,
                                       parentAssay = parentAssay,
                                       altExpName = altExp)
   x
+}
+
+# Stops unless subset child of x, re-rooted (.reRoot()), is made from
+# subset up, or from the main object if that is NULL. It isn't when it
+# can't hold what its new parent names, as that data was gone already or is
+# still in an altExp, and a subset has that name (#150, ADR 0009).
+.checkReRooted <- function(x, child, up) {
+  container <- .containerOf(x, child)
+  if (!identical(container, up))
+    stop("Subset '", child, "' can't be kept: it would be made from '",
+         container, "', which is a subset. Remove subset '", container,
+         "' first, or use dependents = \"remove\".")
+  invisible(NULL)
 }
 
 # TRUE if primary is the primary assay of subset removed, which it sees
@@ -532,14 +548,12 @@
 }
 
 # x with subset child, re-rooted from subset removed (.reRoot()), storing
-# as its own what it saw in before from removed's own storage: assays,
-# altExps, spatial coordinates and trees, with a message unless quiet.
-# If its primary assay was removed's, or it stored its own copy of one
-# that it would otherwise see from removed, it now holds its own parent
-# data, unless its new parent has that assay (ADR 0008).
-.keepSeen <- function(before, x, child, removed, quiet = FALSE) {
-  say <- if (quiet) function(...) invisible(NULL) else message
-  # assays first, so a parentAssay that names one of them finds it
+# as its own the assays it saw in before from removed's own storage: a
+# list of that x and stored, their names. If its primary assay was
+# removed's, or it stored its own copy of one that it would otherwise see
+# from removed, it now holds its own parent data, unless its new parent
+# has that assay (ADR 0008).
+.keepSeenAssays <- function(before, x, child, removed) {
   stored <- character(0)
   owners <- .assayOwners(before, child)
   root <- .rowRoot(before, child)
@@ -556,6 +570,15 @@
   }
   if (.keepsParentFrom(before, child, removed, owners, stored, root))
     x <- .recordOwnsParent(x, child, .primaryAssayName(before, child))
+  list(x = x, stored = stored)
+}
+
+# x with subset child, which now stores the assays in stored
+# (.keepSeenAssays()), also storing as its own the altExps, spatial
+# coordinates and trees it saw in before from subset removed, with a
+# message for all of them unless quiet
+.keepSeen <- function(before, x, child, removed, stored, quiet = FALSE) {
+  say <- if (quiet) function(...) invisible(NULL) else message
   altExps <- .keepSeenAltExps(before, x, child, removed)
   x <- altExps$x
   stored <- c(stored, altExps$stored)
@@ -589,9 +612,9 @@
 
 # TRUE if subset child, made from subset removed, may hold its own parent
 # data once removed is gone (ADR 0008), a candidate for
-# .recordOwnsParent(): its primary assay is among stored,
-# the assays .keepSeen() made it store, or it stored its own copy of one
-# it would otherwise see from removed. owners and root are
+# .recordOwnsParent(): its primary assay is among stored, the assays
+# .keepSeenAssays() made it store, or it stored its own copy of one it
+# would otherwise see from removed. owners and root are
 # .assayOwners(before, child) and .rowRoot(before, child).
 .keepsParentFrom <- function(before, child, removed, owners, stored, root) {
   primary <- .primaryAssayName(before, child)
