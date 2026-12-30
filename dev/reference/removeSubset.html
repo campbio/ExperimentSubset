@@ -39,7 +39,7 @@ a subset, removed with removeSubset.
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.6</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.7</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -137,8 +137,10 @@ happens to the subsets made from what is removed.</p><ul><li><p><code>"error"</c
     instead, with its own copy of the assays, altExps, spatial
     coordinates and trees it saw from the removed subset; one made with
     <code>createSubset(altExp =)</code> from the removed subset's altExp can
-    only be kept if its parent's altExp has the same rows. When a whole
-    altExp is removed, <code>"keep"</code> is not supported yet.</p></li>
+    only be kept if its parent's altExp has the same rows, and one
+    whose parent would become a bare name that a subset has can't be
+    kept. When a whole altExp is removed, <code>"keep"</code> is not
+    supported yet.</p></li>
 <li><p><code>"remove"</code> removes them, and every subset made from them,
     with a warning naming them.</p></li>
 </ul><p>A subset that only saw a removed assay linked from its parent, but was

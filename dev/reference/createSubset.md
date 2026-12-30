@@ -44,10 +44,13 @@ createSubset(x, subsetName, rows = NULL, cols = NULL, parentAssay = NULL, altExp
 - subsetName:
 
   `character(1)` Specify the name of the subset to create. It must
-  differ from the names of existing subsets and assays, and from the
-  parent of a subset that now stores its own copy of it, once no assay
-  or subset has that name, as after the assay or subset it was made from
-  was removed with `dependents = "keep"`.
+  differ from the names of existing subsets and assays; from the parent
+  of a subset that now stores its own copy of it, once no assay or
+  subset has that name, as after the assay or subset it was made from
+  was removed with `dependents = "keep"`; and from the assay of a parent
+  written as `"subset/assay"` (`"scaled"` for `"s/scaled"`), which
+  `removeSubset(dependents = "keep")` could make that subset's parent,
+  except for subsets made with `altExp` and those made from them.
 
 - rows:
 

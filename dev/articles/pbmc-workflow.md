@@ -61,13 +61,10 @@ and for every antibody.
 [`library`](https://rdrr.io/r/base/library.html)`(``DropletTestFiles``)`\
 \
 `# download both matrices (cached after the first time)`\
-`rawFile`` ``<-`` `[`getTestFile`](https://rdrr.io/pkg/DropletTestFiles/man/listTestFiles.html)`(``"tenx-3.1.0-5k_pbmc_protein_v3/1.0.0/raw.tar.gz"``)`
-
-\
+`rawFile`` ``<-`` `[`getTestFile`](https://rdrr.io/pkg/DropletTestFiles/man/listTestFiles.html)`(``"tenx-3.1.0-5k_pbmc_protein_v3/1.0.0/raw.tar.gz"``)`\
 `filteredFile`` ``<-`` `[`getTestFile`](https://rdrr.io/pkg/DropletTestFiles/man/listTestFiles.html)`(`\
 `  ``"tenx-3.1.0-5k_pbmc_protein_v3/1.0.0/filtered.tar.gz"`\
-`)`
-
+`)`\
 \
 `# unpack them into a temporary folder`\
 `dataFolder`` ``<-`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(`[`tempdir`](https://rdrr.io/r/base/tempfile.html)`(``)``, ``"pbmc5k"``)`\
@@ -1033,7 +1030,7 @@ are named after the methods.
 \
 [`sessionInfo`](https://rdrr.io/r/utils/sessionInfo.html)`(``)`
 
-    ## R Under development (unstable) (2026-12-23 r91149)
+    ## R Under development (unstable) (2026-12-28 r91183)
     ## Platform: x86_64-pc-linux-gnu
     ## Running under: Ubuntu 26.04.1 LTS
     ## 
@@ -1060,10 +1057,10 @@ are named after the methods.
     ##  [1] scater_1.43.0                   ggplot2_4.0.5                  
     ##  [3] celldex_1.25.0                  SingleR_2.17.0                 
     ##  [5] scrapper_1.9.2                  decontX_1.13.5                 
-    ##  [7] singleCellTK_2.25.1             DelayedArray_0.41.0            
-    ##  [9] SparseArray_1.15.0              S4Arrays_1.15.5                
+    ##  [7] singleCellTK_2.25.3             DelayedArray_0.41.0            
+    ##  [9] SparseArray_1.15.0              S4Arrays_1.15.6                
     ## [11] abind_1.4-8                     Matrix_1.7-8                   
-    ## [13] ExperimentSubset_1.25.6         TreeSummarizedExperiment_2.23.0
+    ## [13] ExperimentSubset_1.25.7         TreeSummarizedExperiment_2.23.0
     ## [15] Biostrings_2.83.1               XVector_0.55.0                 
     ## [17] SpatialExperiment_1.25.0        scuttle_1.25.0                 
     ## [19] DropletUtils_1.35.0             SingleCellExperiment_1.37.1    
@@ -1089,7 +1086,7 @@ are named after the methods.
     ##  [23] S7_1.0.1                  QuickJSR_1.11.0          
     ##  [25] pkgdown_2.2.1             Rsamtools_2.31.1         
     ##  [27] systemfonts_1.3.6         yulab.utils_0.2.7        
-    ##  [29] StanHeaders_2.39.2        dbscan_1.3.1             
+    ##  [29] StanHeaders_2.39.2        dbscan_1.3.2             
     ##  [31] R.utils_2.13.0            parallelly_1.50.0        
     ##  [33] limma_4.1.5               RSQLite_3.54.1           
     ##  [35] shape_1.4.6.1             BiocIO_1.25.0            

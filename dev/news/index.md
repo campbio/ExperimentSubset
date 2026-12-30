@@ -1,5 +1,36 @@
 # Changelog
 
+## ExperimentSubset 1.25.7 (2026-12-29)
+
+- [`createSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/createSubset.md)
+  now refuses the name of the assay in a qualified parent, such as
+  `"scaled"` for a subset `t` made from `"s/scaled"`: “‘subsetName’ must
+  differ from ‘scaled’, which subset ‘t’ was made from as ‘s/scaled’.”
+  Before, a subset named `"scaled"` was allowed, and after
+  `removeSubset(x, "s", dependents = "keep")`, which makes `t`’s parent
+  a bare `"scaled"` once nothing is left above it, `t` was read as made
+  from that subset, so `assay(x, "t")` silently returned its values
+  instead of `t`’s own copy. This covers a subset that stores its own
+  copy of a qualified parent too, such as one made from `"s/counts"`
+  when the main `"counts"` is renamed (1.25.6), which 1.25.5 left out as
+  it only refused bare parents. The name is free again once no such
+  subset is left. Subsets made with `createSubset(altExp =)`, and those
+  made from them, don’t reserve names, as their parents stay qualified
+  by the altExp. [`cbind()`](https://rdrr.io/r/base/cbind.html),
+  [`rbind()`](https://rdrr.io/r/base/cbind.html),
+  [`combineCols()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  and
+  [`combineRows()`](https://rdrr.io/pkg/S4Vectors/man/RectangularData-class.html)
+  stop as well: “‘scaled’ is a subset in one object, and in another the
+  assay that subset ‘t’ was made from as ‘s/scaled’. Create the subset
+  under a different name before combining.” For objects that already
+  have such a subset, or where it was created before `t` was made from
+  `"s/scaled"`, `removeSubset(dependents = "keep")` now stops, with
+  nothing changed: “Subset ‘t’ can’t be kept: it would be made from
+  ‘scaled’, which is a subset. Remove subset ‘scaled’ first, or use
+  dependents =”remove”.” No other change in results
+  ([\#150](https://github.com/campbio/ExperimentSubset/issues/150))
+
 ## ExperimentSubset 1.25.6 (2026-12-27)
 
 - Renaming a main assay, with `assayNames<-` or an `assays<-` that only

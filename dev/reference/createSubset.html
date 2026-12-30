@@ -11,7 +11,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.6</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.7</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -89,10 +89,14 @@ experiment object.</p></dd>
 
 <dt id="arg-subsetname">subsetName<a class="anchor" aria-label="anchor" href="#arg-subsetname"></a></dt>
 <dd><p><code>character(1)</code> Specify the name of the subset to
-create. It must differ from the names of existing subsets and assays,
-and from the parent of a subset that now stores its own copy of it,
-once no assay or subset has that name, as after the assay or subset
-it was made from was removed with <code>dependents = "keep"</code>.</p></dd>
+create. It must differ from the names of existing subsets and assays;
+from the parent of a subset that now stores its own copy of it, once
+no assay or subset has that name, as after the assay or subset it was
+made from was removed with <code>dependents = "keep"</code>; and from the
+assay of a parent written as <code>"subset/assay"</code> (<code>"scaled"</code>
+for <code>"s/scaled"</code>), which <code>removeSubset(dependents = "keep")</code>
+could make that subset's parent, except for subsets made with
+<code>altExp</code> and those made from them.</p></dd>
 
 
 <dt id="arg-rows">rows<a class="anchor" aria-label="anchor" href="#arg-rows"></a></dt>

@@ -5,9 +5,11 @@
   of the second and later objects are moved to where that object's
   columns (for cbind) or rows (for rbind) are in the
   result. Subset names must be unique across the objects, and
-  differ from the assay names of all of them, and from the parent of
-  a subset in another object that stores its own copy of it, as after
-  dependents = &quot;keep&quot; (see createSubset).
+  differ from the assay names of all of them, from the parent of a
+  subset in another object that stores its own copy of it, as after
+  dependents = &quot;keep&quot;, and from the assay of a parent written as
+  &quot;subset/assay&quot; in another object (see
+  createSubset).
 combineCols(x, ...) and combineRows(x, ...) combine
   objects whose rows (for combineCols) or columns (for
   combineRows) differ, as for the class they extend: the result
@@ -20,9 +22,11 @@ combineCols(x, ...) and combineRows(x, ...) combine
   of the second and later objects are moved to where that object's
   columns (for cbind) or rows (for rbind) are in the
   result. Subset names must be unique across the objects, and
-  differ from the assay names of all of them, and from the parent of
-  a subset in another object that stores its own copy of it, as after
-  dependents = &quot;keep&quot; (see createSubset).
+  differ from the assay names of all of them, from the parent of a
+  subset in another object that stores its own copy of it, as after
+  dependents = &quot;keep&quot;, and from the assay of a parent written as
+  &quot;subset/assay&quot; in another object (see
+  createSubset).
 combineCols(x, ...) and combineRows(x, ...) combine
   objects whose rows (for combineCols) or columns (for
   combineRows) differ, as for the class they extend: the result
@@ -37,7 +41,7 @@ combineCols(x, ...) and combineRows(x, ...) combine
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.6</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.7</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,9 +81,11 @@ combineCols(x, ...) and combineRows(x, ...) combine
   of the second and later objects are moved to where that object's
   columns (for <code>cbind</code>) or rows (for <code>rbind</code>) are in the
   result. Subset names must be unique across the objects, and
-  differ from the assay names of all of them, and from the parent of
-  a subset in another object that stores its own copy of it, as after
-  <code>dependents = "keep"</code> (see <code><a href="createSubset.html">createSubset</a></code>).</p>
+  differ from the assay names of all of them, from the parent of a
+  subset in another object that stores its own copy of it, as after
+  <code>dependents = "keep"</code>, and from the assay of a parent written as
+  <code>"subset/assay"</code> in another object (see
+  <code><a href="createSubset.html">createSubset</a></code>).</p>
 <p><code>combineCols(x, ...)</code> and <code>combineRows(x, ...)</code> combine
   objects whose rows (for <code>combineCols</code>) or columns (for
   <code>combineRows</code>) differ, as for the class they extend: the result

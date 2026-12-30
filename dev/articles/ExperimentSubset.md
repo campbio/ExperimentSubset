@@ -889,7 +889,7 @@ and `metadata`.
 \
 [`sessionInfo`](https://rdrr.io/r/utils/sessionInfo.html)`(``)`
 
-    ## R Under development (unstable) (2026-12-23 r91149)
+    ## R Under development (unstable) (2026-12-28 r91183)
     ## Platform: x86_64-pc-linux-gnu
     ## Running under: Ubuntu 26.04.1 LTS
     ## 
@@ -913,7 +913,7 @@ and `metadata`.
     ## [8] base     
     ## 
     ## other attached packages:
-    ##  [1] ExperimentSubset_1.25.6         TreeSummarizedExperiment_2.23.0
+    ##  [1] ExperimentSubset_1.25.7         TreeSummarizedExperiment_2.23.0
     ##  [3] Biostrings_2.83.1               XVector_0.55.0                 
     ##  [5] SpatialExperiment_1.25.0        SingleCellExperiment_1.37.1    
     ##  [7] SummarizedExperiment_1.45.1     Biobase_2.75.1                 
@@ -938,7 +938,7 @@ and `metadata`.
     ## [34] tidyselect_1.2.1    digest_0.6.39       purrr_1.3.0        
     ## [37] dplyr_1.2.1         bookdown_0.48       fastmap_1.2.0      
     ## [40] grid_4.7.0          cli_3.6.6           SparseArray_1.15.0 
-    ## [43] magrittr_2.0.5      S4Arrays_1.15.5     ape_5.8-1          
+    ## [43] magrittr_2.0.5      S4Arrays_1.15.6     ape_5.8-1          
     ## [46] rmarkdown_2.33      otel_0.3.0          ragg_1.6.0         
     ## [49] evaluate_1.0.5      knitr_1.53          rlang_1.3.0        
     ## [52] Rcpp_1.1.2          tidytree_0.5.0      glue_1.8.1         
