@@ -8384,6 +8384,21 @@ test_that("Linked columns of every type are compared by value (#50)", {
     other$sparse <- other$sparse > 0
     expect_error(colData(es, subsetName = "tcells") <- other,
                  "'sparse' in subset 'tcells' is linked to", fixed = TRUE)
+    # a delayed matrix: integers and doubles of the same value are equal
+    colData(es)$delayed <- makeDelayed(matrix(1:20, nrow = 10))
+    other <- colData(es, subsetName = "tcells")
+    other$delayed <- other$delayed * 1
+    expect_type(as.matrix(other$delayed), "double")
+    expect_no_message(colData(es, subsetName = "tcells") <- other)
+    expect_equal(storedCols(es, "tcells"), character(0))
+    other$delayed <- other$delayed + 1
+    expect_error(colData(es, subsetName = "tcells") <- other,
+                 "'delayed' in subset 'tcells' is linked to", fixed = TRUE)
+    # the mark of I() isn't a change
+    other <- colData(es, subsetName = "tcells")
+    other$text <- structure(other$text, class = "AsIs")
+    expect_no_message(colData(es, subsetName = "tcells") <- other)
+    expect_equal(storedCols(es, "tcells"), character(0))
     value <- colData(es, subsetName = "tcells")
     # matrix or nested columns under other names are other columns
     other <- value
