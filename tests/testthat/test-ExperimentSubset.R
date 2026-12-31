@@ -8046,7 +8046,9 @@ test_that("FALSE gives only a subset's own columns (#50)", {
 
 test_that("A nearer column hides those further up (#50)", {
   es <- makeLinkedEs()
-  colData(es, subsetName = "clean", unlink = TRUE)$size <- 101:106
+  suppressMessages(
+    colData(es, subsetName = "clean", unlink = TRUE)$size <- 101:106
+  )
   expect_no_message(tcells <- colData(es, subsetName = "tcells"))
   expect_equal(sum(colnames(tcells) == "size"), 1L)
   expect_equal(tcells$size, c(106L, 102L, 104L, 101L))
@@ -8609,7 +8611,9 @@ test_that("A subset's sample_id is always the main object's (#50)", {
 test_that("Kept subsets store columns seen from removed ones (#50)", {
   es <- makeLinkedEs()
   # hides the main object's, with the same values and with others
-  colData(es, subsetName = "clean", unlink = TRUE)$size <- 101:106
+  suppressMessages(
+    colData(es, subsetName = "clean", unlink = TRUE)$size <- 101:106
+  )
   es <- storeSavedColumn(es, "clean", "batch", es$batch[c(9, 7, 5, 3, 1, 2)])
   tcells <- getSubsetExperiment(es, "tcells")
   cd8 <- getSubsetExperiment(es, "cd8")
