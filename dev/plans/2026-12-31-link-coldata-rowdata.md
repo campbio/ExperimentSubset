@@ -1,6 +1,8 @@
 # Link colData and rowData to parents
 
-- **Status:** Draft. Not approved for implementation; see `dev/ROADMAP.md`.
+- **Status:** Approved by the maintainer on 2026-12-31. Implementation hasn't
+  started: it waits until the maintainer has considered other specs; see
+  `dev/ROADMAP.md`.
 - **Date:** 2026-12-31
 - **Issue:** #50. Builds on #46 and #57.
 - **ADR:** needed before implementation, as it changes how subset data
@@ -41,11 +43,9 @@ Confirmed by the maintainer:
 
 - Link columns the way assays are linked (#50).
 - Linked columns are shown by default (2026-12-31).
-
-Proposed here, for the maintainer's review:
-
 - `parentColData = TRUE` means every ancestor, not only the main object.
-- One `unlink` argument covers assays and columns.
+- One `unlink` argument covers assays and columns, with plain names only for
+  now.
 - Copies in objects saved earlier stay as the subset's own columns.
 
 ## Behavior
@@ -274,8 +274,8 @@ New tests, each failing first:
   linked columns on the right cells.
 - An object with stored copies, as an earlier version saved it.
 
-**Existing tests to change**, with the maintainer's approval of this list,
-as the standards don't allow weakening a test:
+**Existing tests to change.** The standards don't allow weakening a test, so
+this list was approved with the spec; any other test needs asking first:
 
 | Test | Change |
 |---|---|
