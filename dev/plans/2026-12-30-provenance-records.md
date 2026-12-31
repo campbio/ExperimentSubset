@@ -42,7 +42,7 @@ exports them again, so users need only load ES.
 | rmams generic | What the ES methods do |
 |---|---|
 | `recordStores()` | The main object and every subset |
-| `locateData()` | For an assay in a subset, the main object, altExp or subset up the chain that stores it, from `.assayOwners()`; for an altExp's assay seen in a subset, whichever stores that. A colData or rowData column seen from the main object is the main object's |
+| `locateData()` | For an assay in a subset, the main object, altExp or subset up the chain that stores it, from `.assayOwners()`; for an altExp's assay seen in a subset, whichever stores that. For a colData or rowData column, whichever of them it is linked from (#50, [2026-12-31-link-coldata-rowdata](2026-12-31-link-coldata-rowdata.md)) |
 | `parentPlace()` | The next subset up the chain, then the main object. For a subset whose features come from an altExp (`createSubset(altExp =)`), the altExp comes next, not the subset it was made from, whose `analyte` may be another |
 | `recordStore()` | Nothing new: `metadata(x, subsetName =)` already reads and sets a subset's metadata |
 
@@ -81,8 +81,7 @@ So:
 - **`getSubsetExperiment()`** gives the plain object the records of all the
   data it has, of every type, and of the steps before. They are kept apart
   as carried records, with their original places and a list of which data
-  each made. This follows `.tagParentColumns()`, which marks columns that
-  come from the main object.
+  each made.
 - **`setSubsetExperiment()`** leaves out all carried records and adds the
   others to the subset. An id already used is changed, along with every
   reference to it. Fields that weren't changed are left out too.
