@@ -921,7 +921,7 @@ and `metadata`.
     ## [11] IRanges_2.49.0                  S4Vectors_0.53.2               
     ## [13] BiocGenerics_0.61.1             generics_0.1.4                 
     ## [15] MatrixGenerics_1.27.0           matrixStats_1.6.0              
-    ## [17] BiocStyle_2.43.3               
+    ## [17] BiocStyle_2.43.5               
     ## 
     ## loaded via a namespace (and not attached):
     ##  [1] rjson_0.2.23        xfun_0.64           bslib_0.12.0       
