@@ -31,8 +31,10 @@ them.
 
 ## Part 1: get rmams ready for Bioconductor
 
-Found by reading the code at version 1.0.1. `R CMD check` and BiocCheck
-weren't run; they will show more.
+Found by reading and running the code at version 1.0.1. `R CMD check` and
+BiocCheck weren't run; they will show more. Posted on 2026-12-31 as rmams
+issues [30 to 36](https://github.com/single-cell-mams/rmams/issues), which
+have the details and further bugs in the converters and the JSON reader.
 
 | Now | Change |
 |---|---|
