@@ -45,3 +45,4 @@ why, is the point.
 | [0007](0007-altexp-subsets.md) | Subsets made from an altExp: an altExpName slot on AssaySubset | Accepted | 2026-11-21 |
 | [0008](0008-owns-parent-slot.md) | Subsets that hold their own parent data: an ownsParent slot on AssaySubset | Accepted | 2026-12-12 |
 | [0009](0009-own-parent-first.md) | A subset's own parent data is resolved before any name | Accepted | 2026-12-29 |
+| [0010](0010-link-coldata-rowdata.md) | A subset's colData and rowData link to its parents | Proposed | 2026-12-31 |

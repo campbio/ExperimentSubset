@@ -1,12 +1,10 @@
 # Link colData and rowData to parents
 
-- **Status:** Approved by the maintainer on 2026-12-31. Implementation hasn't
-  started: it waits until the maintainer has considered other specs; see
-  `dev/ROADMAP.md`.
+- **Status:** Approved by the maintainer on 2026-12-31.
+- **Branch:** `feature/link-coldata-rowdata`, from `devel`
 - **Date:** 2026-12-31
 - **Issue:** #50. Builds on #46 and #57.
-- **ADR:** needed before implementation, as it changes how subset data
-  behaves and a released default.
+- **ADR:** 0010, `dev/adr/0010-link-coldata-rowdata.md`
 
 ## Intent
 
