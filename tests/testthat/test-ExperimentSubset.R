@@ -8282,6 +8282,16 @@ test_that("One error names every changed assay and column (#50)", {
   ), fixed = TRUE)
 })
 
+# m as a DelayedMatrix, as combineCols() returns assays
+makeDelayed <- function(m) {
+  parts <- lapply(list(1, -1), function(cols) {
+    SummarizedExperiment(list(m = m[, cols, drop = FALSE]))
+  })
+  out <- assay(combineCols(parts[[1]], parts[[2]], use.names = FALSE), "m")
+  stopifnot(methods::is(out, "DelayedMatrix"))
+  out
+}
+
 test_that("Linked columns of every type are compared by value (#50)", {
   for (named in c(TRUE, FALSE)) {
     es <- makeLinkedEs(named)
@@ -8792,4 +8802,66 @@ test_that("Combined spatial objects keep sample_id linked (#50)", {
       expect_equal(storedCols(out, name), character(0))
     }
   }
+})
+
+test_that("Changed delayed or SparseArray assays need unlink (#50)", {
+  values <- matrix(as.numeric(c(0, 1, 0, 2, 3, 0, 0, 4, 0, 5, 0, 6)), nrow = 3,
+                   dimnames = list(letters[1:3], LETTERS[1:4]))
+  forms <- list(
+    delayed = makeDelayed,
+    delayedSparse = function(m) makeDelayed(methods::as(m, "CsparseMatrix")),
+    svt = function(m) methods::as(m, "SVT_SparseMatrix"),
+    sparse = function(m) methods::as(m, "CsparseMatrix")
+  )
+  for (form in names(forms)) {
+    es <- ExperimentSubset(SingleCellExperiment(
+      list(counts = forms[[form]](values)),
+      altExps = list(ADT = SummarizedExperiment(
+        list(tags = forms[[form]](values * 2))
+      ))
+    ))
+    es <- createSubset(es, "s", cols = c(4, 2), parentAssay = "counts")
+    value <- getSubsetExperiment(es, "s")
+    if (startsWith(form, "delayed"))
+      expect_s4_class(assay(value, "counts"), "DelayedMatrix")
+    expect_no_message(out <- setSubsetExperiment(es, "s", value))
+    expect_equal(subsetAssayNames(out), subsetAssayNames(es))
+
+    # one value, in the last column
+    changed <- values[, c(4, 2)]
+    changed["b", "B"] <- 9
+    for (other in names(forms)) {
+      assay(value, "counts") <- forms[[other]](changed)
+      expect_error(setSubsetExperiment(es, "s", value),
+                   "'counts' in subset 's' is linked to", fixed = TRUE,
+                   info = paste(form, other))
+      out <- suppressMessages(
+        setSubsetExperiment(es, "s", value, unlink = "counts")
+      )
+      expect_equal(as.matrix(assay(out, "s")), changed,
+                   info = paste(form, other))
+    }
+
+    # the altExp's
+    value <- getSubsetExperiment(es, "s")
+    assay(altExp(value, "ADT"), "tags") <- forms[[form]](changed)
+    expect_error(setSubsetExperiment(es, "s", value), "ADT/tags",
+                 fixed = TRUE, info = form)
+  }
+})
+
+test_that("Delayed matrices are compared block by block (#50)", {
+  a <- matrix(1:12, nrow = 3)
+  b <- a
+  b[3, 4] <- 0L
+  for (size in c(1, 6, 100)) {
+    expect_true(.sameBlocks(makeDelayed(a), makeDelayed(a * 1), size))
+    expect_false(.sameBlocks(makeDelayed(a), makeDelayed(b), size))
+    expect_false(.sameBlocks(makeDelayed(a), makeDelayed(a[, 1:3]), size))
+    expect_true(.sameBlocks(makeDelayed(a)[, 0], makeDelayed(a)[, 0], size))
+    expect_true(.sameBlocks(makeDelayed(a)[0, ], makeDelayed(a)[0, ], size))
+  }
+  cube <- array(1:24, c(2, 3, 4))
+  expect_true(.sameBlocks(cube, cube * 1))
+  expect_false(.sameBlocks(cube, cube + 1))
 })

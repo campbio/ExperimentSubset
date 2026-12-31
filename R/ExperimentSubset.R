@@ -940,9 +940,37 @@ NULL
   dimnames(b) <- NULL
   if (identical(a, b))
     return(TRUE)
-  same <- tryCatch(all.equal(a, b, tolerance = 0, check.attributes = FALSE),
-                   error = function(e) FALSE)
-  isTRUE(same)
+  # all.equal() has methods for the Matrix package's classes. For others,
+  # such as DelayedMatrix, it compares nothing and returns TRUE.
+  blocks <- isS4(a) && isS4(b)
+  if (blocks)
+    blocks <- !methods::is(a, "Matrix") || !methods::is(b, "Matrix")
+  compare <- function(a, b) {
+    if (blocks)
+      return(.sameBlocks(a, b))
+    all.equal(a, b, tolerance = 0, check.attributes = FALSE)
+  }
+  isTRUE(tryCatch(compare(a, b), error = function(e) FALSE))
+}
+
+# TRUE if two arrays of any class hold the same values, reading about size
+# of them at a time, as a delayed matrix may not fit in memory
+.sameBlocks <- function(a, b, size = 1e7) {
+  if (!identical(as.integer(dim(a)), as.integer(dim(b))))
+    return(FALSE)
+  same <- function(a, b) {
+    isTRUE(all.equal(a, b, tolerance = 0, check.attributes = FALSE))
+  }
+  if (length(dim(a)) != 2)
+    return(same(as.array(a), as.array(b)))
+  width <- max(1, floor(size / max(1, nrow(a))))
+  for (first in seq(1, max(1, ncol(a)), by = width)) {
+    cols <- seq_len(min(width, ncol(a) - first + 1)) + first - 1
+    if (!same(as.matrix(a[, cols, drop = FALSE]),
+              as.matrix(b[, cols, drop = FALSE])))
+      return(FALSE)
+  }
+  TRUE
 }
 
 # Stops unless inputNames are NULL or the same as the subset's current
