@@ -93,8 +93,14 @@ Example:
 - **Parameters** are kept as they are when short: atomic, up to 100
   values. Others, such as a reference matrix or a function, are replaced
   by a description ("dgCMatrix, 2000 x 5000").
-- **Random seed:** MAMS has no field for it, so it goes in `parameters`.
+- **Random seed:** goes in `parameters`, as agreed; MAMS has no field for it.
 - **Times** are ISO 8601. The duration is worked out from start and end.
+
+- **Gene-level matrices**, such as ATAC peaks summed over promoters: the
+  input is the peak matrix, `parent_relationship` is `aggregation`, and the
+  region (promoter or gene body, and its size) goes in `parameters`. When
+  they are counted from a fragment file, which isn't in the object, the
+  file's path goes in `parameters` too.
 
 No installed Bioconductor package exports `addRecord` or `records`.
 

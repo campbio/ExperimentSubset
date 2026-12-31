@@ -190,20 +190,30 @@ together in one MAE on small data.
 |---|---|---|
 | scRNA-seq | SingleCellExperiment | |
 | CITE-seq | RNA and ADT as two experiments | An altExp still works when both have exactly the same cells |
-| scATAC-seq | SingleCellExperiment with peaks as `rowRanges` | Subsets keep the ranges. Gene activity is an experiment of its own, named by gene |
+| scATAC-seq | SingleCellExperiment with peaks as `rowRanges` | Subsets keep the ranges |
 | Methylation | One experiment with two assays, `methylated` and `coverage` | A subset sees both, whichever it was made from. A methylation level can be a subset's own assay, `NaN` where there is no coverage |
 | CUT&RUN | One experiment per mark, such as `H3K27me3` | Marks can be measured in the same or different cells |
+| Gene-level matrix of any of the last three | An experiment of its own, such as `ATACgene`, beside the peaks or sites | Counts summed over promoters or whole gene bodies, or gene activity; rows named by gene |
 
 **Linking by features:**
 
-- RNA with ATAC gene activity, or with a Xenium panel: same gene names, so
-  `by = "features"` works.
-- ATAC, methylation and CUT&RUN: works when they are counted over the same
-  regions, such as fixed windows with the same names. Peaks called in each
+- **By gene, the usual way:** RNA, a Xenium panel and the gene-level
+  matrices of ATAC, methylation and CUT&RUN share gene names, so
+  `by = "features"` works across all of them. Tested with four modalities,
+  in different cells and gene orders.
+- The gene-level matrix is a separate experiment because its rows differ
+  from the peaks'. The two have the same cells, so they can also share a
+  subset by cells.
+- All must use the same kind of name (symbols or Ensembl IDs), each once.
+- For methylation, sum `methylated` and `coverage` over the region, then
+  work out the level. Averaging the levels of sites gives another answer.
+- **By region:** peaks or sites themselves can be shared when counted over
+  the same regions, such as fixed windows with the same names. Peaks called
   separately have no names in common, even where they overlap. The error
-  says so when both have ranges, and the article shows how to count over
-  common regions.
-- Peak to gene: not covered; see Not included.
+  says so when both have ranges, and suggests gene-level matrices or common
+  regions.
+- Making gene-level matrices is left to other packages; the article shows
+  it. Which peak belongs to which gene is not stored; see Not included.
 
 **Large data:** methylation can have millions of rows. A subset of the
 cells of 2 million rows took 0.04 s and added almost nothing to the saved
