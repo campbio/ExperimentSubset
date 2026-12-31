@@ -28,9 +28,10 @@ What the maintainer asked for:
 
 ## Decision
 
-A class that extends MultiAssayExperiment (MAE), as the `Subset*` classes
-extend theirs. Each modality in it is an ordinary ExperimentSubset (ES)
-object, so `AssaySubset` and the five classes don't change.
+Confirmed by the maintainer on 2026-12-30: a class that extends
+MultiAssayExperiment (MAE), as the `Subset*` classes extend theirs. Each
+modality in it is an ordinary ExperimentSubset (ES) object, so `AssaySubset`
+and the five classes don't change.
 
 **Why a class, not functions on a plain MAE:** a class can record which
 subsets are shared and refuse a change that would break one. The costs are
@@ -229,8 +230,9 @@ behavior; the docs warn about it.
 
 Records and descriptions are kept in `metadata()`: each modality's in its ES
 object, and those of steps across modalities, such as joint clustering, in
-the MAE's. So this class needs no second slot, and can be built before or
-after #152.
+the MAE's. The functions come from rmams
+([spec](2026-12-30-rmams-records.md)); the methods for this class are in the
+#152 spec. So this class needs no second slot, and is built first.
 
 ## Not included
 
