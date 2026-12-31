@@ -255,12 +255,16 @@ filteredCells <- runCellQC(filteredCells,
 
 `setSubsetExperiment()` stores what `runCellQC()` added in the `filtered`
 subset. The counts and the antibody counts are unchanged, so they are not
-copied, and neither are the main object's colData columns.
+copied, and neither are the main object's colData columns: the subset sees
+those linked, before the ones it stores itself.
 
 ```{r set-filtered}
 # store the QC results in the subset
 es <- setSubsetExperiment(es, subsetName = "filtered", value = filteredCells)
+
+# all the columns the subset sees, and those it stores itself
 colnames(colData(es, subsetName = "filtered"))
+colnames(colData(es, subsetName = "filtered", parentColData = FALSE))
 ```
 
 # Removing ambient RNA
@@ -610,10 +614,12 @@ subsetDim(es, subsetName = "tcells")
 ```
 
 The new subset already sees the assays of `clean`, and those `clean` sees
-in turn, linked rather than copied:
+in turn, linked rather than copied. The same goes for the colData columns,
+such as `label` from `clean` and `mito_percent` from `filtered`:
 
 ```{r tcell-assays}
 subsetAssayNames(es, subsetName = "tcells")
+colnames(colData(es, subsetName = "tcells"))
 ```
 
 A cell's log-normalised values depend on its own counts and size factor,
@@ -677,12 +683,16 @@ table(tcells$subtype)
 ```
 
 `setSubsetExperiment()` stores the reduced dimensions and colData columns
-we added in the `tcells` subset. The assays and the `ADT` are unchanged,
-so they stay linked and nothing is copied.
+we added in the `tcells` subset. The assays, the `ADT` and the other colData
+columns are unchanged, so they stay linked and nothing is copied. The
+T cells already see a `cluster` column, the clusters of `clean`. With
+`unlink = "cluster"` they store their own instead, and those of `clean`
+don't change; without it, this would be an error.
 
 ```{r set-tcells}
-# store the T-cell results
-es <- setSubsetExperiment(es, subsetName = "tcells", value = tcells)
+# store the T-cell results, with the T cells' own clusters
+es <- setSubsetExperiment(es, subsetName = "tcells", value = tcells,
+                          unlink = "cluster")
 ```
 
 As for the clean cells, the T cells' variable genes become a subset of
@@ -779,7 +789,8 @@ positions, and only what was computed for them: `decontaminated` in
 `clean`; `scaled` in the two variable-gene subsets; the T cells' own
 `decontPro` and `clr`; and the colData, rowData and reduced dimensions
 added along the way. A linked assay, such as the T cells' `lognormalized`
-or their antibody `counts`, is only built when it is read.
+or their antibody `counts`, or a linked column, such as their `label`, is
+only built when it is read.
 
 ```{r size}
 # the whole object
