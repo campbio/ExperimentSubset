@@ -91,7 +91,8 @@ Create a subset from an already available \code{assay} in the
   subset sees every assay of the altExp as its parent does, linked and
   cut to its rows and cells, and stores its own with
   \code{setSubsetAssay()}, with the usual \code{unlink} rules. Its
-  rowData with \code{parentRowData = TRUE} is the altExp's, and
+  rowData links to the altExp's in the same way, and its colData to that
+  of the main object and of the subsets it was made from.
   \code{getSubsetExperiment()} returns an object of the altExp's class.
   Subsets made from it, without \code{altExp}, pick its rows and cells.
   It doesn't see the main object's altExps. A row tree doesn't apply to

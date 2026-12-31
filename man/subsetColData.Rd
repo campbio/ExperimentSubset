@@ -15,29 +15,29 @@
 \alias{subsetColData<-,SubsetSpatialExperiment-method}
 \title{Accessor method for colData from subsets in ExperimentSubset objects}
 \usage{
-subsetColData(x, subsetName, parentColData)
+subsetColData(x, subsetName, parentColData = TRUE)
 
-subsetColData(x, subsetName) <- value
+subsetColData(x, subsetName, unlink = FALSE) <- value
 
-\S4method{subsetColData}{SubsetSummarizedExperiment}(x, subsetName, parentColData)
+\S4method{subsetColData}{SubsetSummarizedExperiment}(x, subsetName, parentColData = TRUE)
 
-\S4method{subsetColData}{SubsetSummarizedExperiment}(x, subsetName) <- value
+\S4method{subsetColData}{SubsetSummarizedExperiment}(x, subsetName, unlink = FALSE) <- value
 
-\S4method{subsetColData}{SubsetRangedSummarizedExperiment}(x, subsetName, parentColData)
+\S4method{subsetColData}{SubsetRangedSummarizedExperiment}(x, subsetName, parentColData = TRUE)
 
-\S4method{subsetColData}{SubsetRangedSummarizedExperiment}(x, subsetName) <- value
+\S4method{subsetColData}{SubsetRangedSummarizedExperiment}(x, subsetName, unlink = FALSE) <- value
 
-\S4method{subsetColData}{SubsetSingleCellExperiment}(x, subsetName, parentColData)
+\S4method{subsetColData}{SubsetSingleCellExperiment}(x, subsetName, parentColData = TRUE)
 
-\S4method{subsetColData}{SubsetSingleCellExperiment}(x, subsetName) <- value
+\S4method{subsetColData}{SubsetSingleCellExperiment}(x, subsetName, unlink = FALSE) <- value
 
-\S4method{subsetColData}{SubsetTreeSummarizedExperiment}(x, subsetName, parentColData)
+\S4method{subsetColData}{SubsetTreeSummarizedExperiment}(x, subsetName, parentColData = TRUE)
 
-\S4method{subsetColData}{SubsetTreeSummarizedExperiment}(x, subsetName) <- value
+\S4method{subsetColData}{SubsetTreeSummarizedExperiment}(x, subsetName, unlink = FALSE) <- value
 
-\S4method{subsetColData}{SubsetSpatialExperiment}(x, subsetName, parentColData)
+\S4method{subsetColData}{SubsetSpatialExperiment}(x, subsetName, parentColData = TRUE)
 
-\S4method{subsetColData}{SubsetSpatialExperiment}(x, subsetName) <- value
+\S4method{subsetColData}{SubsetSpatialExperiment}(x, subsetName, unlink = FALSE) <- value
 }
 \arguments{
 \item{x}{\code{ExperimentSubset} Input \code{ExperimentSubset} object.}
@@ -45,10 +45,21 @@ subsetColData(x, subsetName) <- value
 \item{subsetName}{\code{character(1)} Name of the subset to set
 \code{colData} to.}
 
-\item{parentColData}{\code{logical(1)} Logical value indicating if parent
-colData should be combined or not. A subset's own column hides the
-main object's column of the same name, with a message if their values
-differ. Default \code{FALSE}.}
+\item{parentColData}{\code{logical(1)} Whether to include the linked
+columns of the main object and of the subsets this one was made from,
+before its own. A column hides those of the same name from further up.
+\code{FALSE} gives only the subset's own columns. Default \code{TRUE}.}
+
+\item{unlink}{\code{TRUE}, \code{FALSE} or a character vector of column
+names. Store columns of \code{value} that have the name of a linked
+column but other values: with \code{TRUE}, every such column; with
+names, only those. Any other such column is an error, and nothing is
+stored. A message names each column that is unlinked. To change one
+column, use
+\code{colData(x, subsetName = "name", unlink = TRUE)$column <- values}:
+the same with \code{subsetColData()} is an error, as R also passes
+\code{unlink} to the getter, which doesn't take it. Default
+\code{FALSE}.}
 
 \item{value}{Input \code{DataFrame} to store; a \code{data.frame} is
 converted to one, and \code{NULL} removes the subset's own
@@ -75,4 +86,8 @@ rows = c(10,11,50,56,98,99,102,105,109, 200),
 cols = c(20,21,40,45,90,99,100,123,166,299),
 parentAssay = "counts")
 subsetColData(es, "subset1")
+}
+\seealso{
+\code{\link{ExperimentSubset-rowData-colData}}, on linked
+  columns and how setting them works.
 }

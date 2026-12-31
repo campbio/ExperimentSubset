@@ -102,6 +102,14 @@ or deploy the site locally. Add new exports to `_pkgdown.yml` and run
   a parent bare must store the copy and call `.recordOwnsParent()` before
   anything else walks parents. `.missingParent()` gives the name of a
   parent that nothing has, which new subsets can't take.
+- A subset's colData and rowData link to every ancestor's, as assays do
+  (ADR 0010); its internal object stores only its own columns. Read them
+  with `.subsetData()`, and find who stores a column with
+  `.columnOwners()`; `colData(.internalAssay(...))` alone misses the linked
+  ones. Store through `.setSubsetData()`, or `.planColumns()` then
+  `.storeColumns()`, which leave out unchanged linked columns and apply
+  `unlink`. A SpatialExperiment subset's stored `sample_id` is a copy that
+  can be out of date and is never read (`.hasMainSamples()`).
 - `SubsetSummarizedExperiment`, `SubsetRangedSummarizedExperiment`,
   `SubsetSingleCellExperiment`, `SubsetTreeSummarizedExperiment` and
   `SubsetSpatialExperiment`: each extends its Bioconductor class with one
