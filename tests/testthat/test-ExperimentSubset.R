@@ -8352,6 +8352,29 @@ test_that("Linked columns of every type are compared by value (#50)", {
     other$group <- as.character(value$group)
     expect_error(colData(es, subsetName = "tcells") <- other,
                  "'group' in subset 'tcells' is linked to", fixed = TRUE)
+    for (type in c("character", "logical")) {
+      other <- value
+      other$plain[] <- 1L
+      colData(es)$plain[] <- 1L
+      storage.mode(other$plain) <- type
+      expect_error(colData(es, subsetName = "tcells") <- other,
+                   "'plain' in subset 'tcells' is linked to", fixed = TRUE)
+    }
+    # NaN and NA differ in a matrix, as in a vector
+    colData(es)$pca[2, 1] <- NaN
+    other <- colData(es, subsetName = "tcells")
+    expect_no_message(colData(es, subsetName = "tcells") <- other)
+    other$pca[1, 1] <- NA
+    expect_error(colData(es, subsetName = "tcells") <- other,
+                 "'pca' in subset 'tcells' is linked to", fixed = TRUE)
+    # a sparse matrix
+    colData(es)$sparse <- Matrix::Matrix(diag(10), sparse = TRUE)
+    other <- colData(es, subsetName = "tcells")
+    expect_no_message(colData(es, subsetName = "tcells") <- other)
+    other$sparse <- other$sparse > 0
+    expect_error(colData(es, subsetName = "tcells") <- other,
+                 "'sparse' in subset 'tcells' is linked to", fixed = TRUE)
+    value <- colData(es, subsetName = "tcells")
     # matrix or nested columns under other names are other columns
     other <- value
     colnames(other$pca) <- c("UMAP1", "UMAP2")
@@ -8378,6 +8401,12 @@ test_that("Metadata of linked rowData and colData isn't stored (#50)", {
   # neither the linked columns' metadata nor the main colData's own
   expect_null(mcols(stored))
   expect_equal(metadata(stored), list())
+  # nor metadata that is a list
+  main <- colData(es)
+  mcols(main)$tags <- list("a", c("b", "c"))
+  colData(es) <- main
+  colData(es, subsetName = "tcells") <- colData(es, subsetName = "tcells")
+  expect_null(mcols(colData(storedObject(es, "tcells"))))
   # a subset's own column keeps its metadata, and its colData too
   value <- colData(es, subsetName = "tcells")
   mcols(value)$source[4] <- "tool"
@@ -8671,4 +8700,96 @@ test_that(".columnOwners() names who stores each column (#50)", {
                c(batch = "", size = "", cluster = "clean", score = "cd8"))
   expect_equal(columnOwners(es, "cd8", "rowData"),
                c(symbol = "", rank = "clean", marker = "cd8"))
+})
+
+test_that("A recycled rowData value needs unlink for linked columns (#50)", {
+  # rowData<- repeats a value whose rows divide the subset's
+  es <- makeLinkedEs()
+  es <- createSubset(es, "four", rows = 1:4, parentAssay = "counts")
+  for (symbol in list("x", c("x", "y"))) {
+    expect_error(
+      rowData(es, subsetName = "four") <- DataFrame(symbol = symbol),
+      "'symbol' in subset 'four' is linked to the rowData of the main object.",
+      fixed = TRUE
+    )
+    suppressMessages(
+      rowData(es, subsetName = "four", unlink = TRUE) <-
+        DataFrame(symbol = symbol)
+    )
+    expect_equal(rowData(es, subsetName = "four")$symbol,
+                 rep_len(symbol, 4))
+    rowData(es, subsetName = "four") <- NULL
+  }
+  # a new column is repeated without unlink
+  expect_no_message(
+    rowData(es, subsetName = "four") <- DataFrame(new = c("a", "b"))
+  )
+  expect_equal(rowData(es, subsetName = "four")$new, c("a", "b", "a", "b"))
+  expect_equal(subsetRownames(es, "four"), paste0("gene", 1:4))
+})
+
+test_that("Linked sequence columns are compared by their sequences (#50)", {
+  # identical() doesn't look at the sequences of a DNAStringSet, which are
+  # behind an external pointer
+  es <- makeLinkedEs()
+  rowData(es)$probe <- DNAStringSet(c("AAAA", "CCCC", "GGGG", "TTTT",
+                                      "ACGT", "TGCA"))
+  value <- rowData(es, subsetName = "tcells")
+  expect_equal(as.character(value$probe), c("TGCA", "GGGG", "ACGT"))
+  expect_no_message(rowData(es, subsetName = "tcells") <- value)
+  # the same sequences, made again
+  same <- value
+  same$probe <- DNAStringSet(c(a = "TGCA", b = "GGGG", c = "ACGT"))
+  expect_no_message(rowData(es, subsetName = "tcells") <- same)
+  expect_equal(storedRows(es, "tcells"), character(0))
+  # others of the same widths, also inside a list or a nested DataFrame
+  other <- DNAStringSet(c("TGCA", "GGGG", "AAAA"))
+  value$probe <- other
+  expect_error(rowData(es, subsetName = "tcells") <- value,
+               "'probe' in subset 'tcells' is linked to", fixed = TRUE)
+  probes <- rowData(es)$probe
+  rowData(es)$probe <- NULL
+  rowData(es)$items <- lapply(1:6, function(i) probes[i])
+  rowData(es)$nested <- DataFrame(probe = probes)
+  value <- rowData(es, subsetName = "tcells")
+  expect_no_message(rowData(es, subsetName = "tcells") <- value)
+  changed <- value
+  changed$items[[3]] <- DNAStringSet("AAAA")
+  expect_error(rowData(es, subsetName = "tcells") <- changed,
+               "'items' in subset 'tcells' is linked to", fixed = TRUE)
+  changed <- value
+  changed$nested$probe <- other
+  expect_error(rowData(es, subsetName = "tcells") <- changed,
+               "'nested' in subset 'tcells' is linked to", fixed = TRUE)
+})
+
+test_that("Combined spatial objects keep sample_id linked (#50)", {
+  # combineCols() and combineRows() return a class without spatial data,
+  # where a subset's stored copy of sample_id would be its own column
+  makeSpatial <- function(name, spots = 1:6, genes = 1:10) {
+    counts <- matrix(as.numeric(1:60), nrow = 10,
+                     dimnames = list(paste0("gene", genes),
+                                     paste0("spot", spots)))
+    es <- ExperimentSubset(SpatialExperiment(
+      list(counts = counts), sample_id = rep(c("A", "B"), each = 3)
+    ))
+    es$sample_id <- rep(c("C", "D"), each = 3)
+    createSubset(es, name, cols = 5:2)
+  }
+  es <- makeSpatial("s1")
+  es$sample_id <- rep(c("E", "F"), each = 3)
+  es <- createSubset(es, "s2", cols = 1:2, parentAssay = "s1")
+  others <- list(combineCols = makeSpatial("s3", spots = 7:12),
+                 combineRows = makeSpatial("s3", genes = 11:20))
+  others$combineRows$sample_id <- es$sample_id
+  for (combine in names(others)) {
+    out <- match.fun(combine)(es, others[[combine]])
+    expect_false(methods::is(out, "SpatialExperiment"))
+    for (name in subsetNames(out)) {
+      cells <- match(subsetColnames(out, name), colnames(out))
+      expect_equal(colData(out, subsetName = name)$sample_id,
+                   out$sample_id[cells], info = paste(combine, name))
+      expect_equal(storedCols(out, name), character(0))
+    }
+  }
 })

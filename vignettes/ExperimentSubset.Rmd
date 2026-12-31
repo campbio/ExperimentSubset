@@ -320,7 +320,7 @@ colData(es, subsetName = "subset1", parentColData = FALSE)
 
 #store other values for a linked column in 'subset1' only
 colData(es, subsetName = "subset1", unlink = "sampleID")$sampleID <-
-  seq_len(subset1Columns)
+  100 + seq_len(subset1Columns)
 colData(es, subsetName = "subset1")$sampleID
 ```
 

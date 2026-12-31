@@ -2726,8 +2726,14 @@ NULL
       # a subset made from an altExp, and those below it, keep its class
       fromAltExp <- !is.null(.rowRoot(object, name))
       if (!fromAltExp
-          && !identical(as.character(class(internal)), baseClass))
+          && !identical(as.character(class(internal)), baseClass)) {
         internal <- methods::as(internal, baseClass)
+        # without spatial data, the stored copy of sample_id would be the
+        # subset's own column rather than the main object's (#50)
+        if (methods::is(object, "SpatialExperiment")
+            && !methods::is(out, "SpatialExperiment"))
+          internal$sample_id <- NULL
+      }
       if (renamed && !(byCols && fromAltExp))
         internal <- .followCombinedNames(object, out, name, internal, byCols)
       subsets[[name]] <- .copySubset(
@@ -3073,6 +3079,13 @@ NULL
   value <- .asSubsetData(value)
   if (is.null(value))
     value <- S4Vectors::make_zero_col_DFrame(size)
+  # rowData<- repeats a shorter value whose rows divide the subset's, so
+  # what it stores is what is compared
+  if (what == "rowData" && nrow(value) > 0 && nrow(value) < size
+      && size %% nrow(value) == 0) {
+    value <- value[rep_len(seq_len(nrow(value)), size), , drop = FALSE]
+    rownames(value) <- NULL
+  }
   value <- .keepSubsetNames(value, kind$names(internal), subsetName,
                             kind$word)
   # of the wrong size: rowData<- or colData<- gives the error
@@ -3091,10 +3104,7 @@ NULL
       stop("'sample_id' of subset '", subsetName, "' is always the main ",
            "object's, so it can't be changed in a subset. Change it with ",
            "colData(x)$sample_id.")
-    # the stored copy stays, as SpatialExperiment's colData<- takes only
-    # samples that map to it
-    if ("sample_id" %in% unchanged)
-      value$sample_id <- internal$sample_id
+    # stored all the same, as SpatialExperiment needs it
     unchanged <- setdiff(unchanged, "sample_id")
   }
   sources <- linked$sources[match(changed, linkedNames)]
@@ -3125,7 +3135,8 @@ NULL
   if (is.null(info))
     return(NULL)
   empty <- vapply(seq_len(ncol(info)), function(i) {
-    is.atomic(info[[i]]) && all(is.na(info[[i]]))
+    # is.na() has no method for some classes, which can't hold NA either
+    isTRUE(tryCatch(all(is.na(info[[i]])), error = function(e) FALSE))
   }, logical(1))
   if (all(empty))
     return(NULL)
@@ -3160,18 +3171,51 @@ NULL
   }
   if (isFrame(a) || isFrame(b))
     return(isFrame(a) && isFrame(b) && .sameFrame(a, b))
-  if (length(dim(a)) == 2 || length(dim(b)) == 2)
+  a <- .plainColumn(a)
+  b <- .plainColumn(b)
+  # a sparse or delayed matrix, compared as assays are
+  if (length(dim(a)) == 2 && length(dim(b)) == 2 && (isS4(a) || isS4(b)))
     return(identical(dim(a), dim(b)) && identical(colnames(a), colnames(b))
-           && .sameAssay(a, b))
-  identical(.plainColumn(a), .plainColumn(b))
+           && .elementType(a) == .elementType(b) && .sameAssay(a, b))
+  if (methods::is(a, "XStringSet") && methods::is(b, "XStringSet")
+      && !methods::is(a, "QualityScaledXStringSet"))
+    return(identical(class(a), class(b))
+           && identical(S4Vectors::mcols(a), S4Vectors::mcols(b))
+           && identical(as.character(a), as.character(b)))
+  .sameObject(a, b)
 }
 
-# column without names, an Rle as a plain vector and integers as doubles
+# TRUE if a and b are identical, with what is behind any external pointer
+# in them, such as the sequences of a DNAStringSet in a list: identical()
+# itself compares only the pointers' addresses, which can be the same for
+# different sequences. Serializing writes the sequences.
+.sameObject <- function(a, b) {
+  if (identical(a, b, extptr.as.ref = TRUE))
+    return(TRUE)
+  identical(a, b) && identical(serialize(a, NULL, version = 2),
+                               serialize(b, NULL, version = 2))
+}
+
+# The type of a matrix's values, of any class, with integer as double
+.elementType <- function(x) {
+  type <- typeof(as.vector(x[0, , drop = FALSE]))
+  if (type == "integer") "double" else type
+}
+
+# column without names, or row names if it is a matrix, an Rle as a plain
+# vector, integers as doubles, and without the mark of I()
 .plainColumn <- function(column) {
   if (methods::is(column, "Rle"))
     column <- S4Vectors::decode(column)
-  if (!is.null(names(column)))
+  if (!isS4(column) && inherits(column, "AsIs"))
+    oldClass(column) <- setdiff(oldClass(column), "AsIs")
+  if (length(dim(column)) == 2) {
+    # rownames<- leaves an empty list of dimnames, which isn't NULL
+    columnNames <- colnames(column)
+    dimnames(column) <- if (!is.null(columnNames)) list(NULL, columnNames)
+  } else if (!is.null(names(column))) {
     names(column) <- NULL
+  }
   if (is.integer(column) && !is.factor(column))
     storage.mode(column) <- "double"
   column
