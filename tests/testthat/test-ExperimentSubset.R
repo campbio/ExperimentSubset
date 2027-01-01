@@ -9070,12 +9070,15 @@ test_that("A kept subset has the altExp's current row ranges (#127)", {
   es <- createSubset(es, "second", rows = c(4, 2), altExp = "ADT")
   es <- createSubset(es, "below", rows = 2, parentAssay = "second")
   rowRanges(adt) <- shift(ranges, 1000L)
+  # its mainExpName is its current one too
+  mainExpName(adt) <- "protein"
   altExp(es, "ADT") <- adt
   rowData(es, subsetName = "second")$mine <- c("a", "b")
   subsetRownames(es, "second") <- c("x", "y")
   names <- c("first", "second", "below")
   before <- seenBy(es, names)
   expect_equal(start(rowRanges(before$second$experiment)), c(1040, 1020))
+  expect_equal(mainExpName(before$second$experiment), "protein")
   kept <- withoutAltExp(es)
   expect_equal(seenBy(kept, names), before)
   expect_equal(subsetRownames(kept, "second"), c("x", "y"))

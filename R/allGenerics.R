@@ -794,8 +794,8 @@ setGeneric(
 #'       colData columns, spatial coordinates and trees it saw from the
 #'       removed subset. When a whole altExp is removed, each subset made
 #'       from it with \code{createSubset(altExp =)} stores its own copy of
-#'       all the assays and rowData it saw of that altExp, and isn't linked
-#'       to an altExp of that name added later. So does one made from a
+#'       all the assays, rowData and row ranges it saw of that altExp, and
+#'       isn't linked to one of that name added later. So does one made from a
 #'       removed subset's altExp, if that subset's parent has no such
 #'       altExp, or one with other rows or of another class.
 #'     \item \code{"remove"} removes them, and every subset made from them,

@@ -428,13 +428,16 @@
   rowData <- .subsetData(before, name, "rowData")
   owners <- .assayOwners(before, name)
   columns <- setdiff(colnames(rowData), colnames(rowData(internal)))
-  # those it stored when it was made can be out of date
+  # what it stored of the altExp when it was made can be out of date
+  frame <- .subsetFrame(before, name, internal, .rowRoot(before, name))
   if (methods::is(internal, "RangedSummarizedExperiment")) {
-    frame <- .subsetFrame(before, name, internal, .rowRoot(before, name))
     ranges <- rowRanges(frame)
     names(ranges) <- rownames(internal)
     rowRanges(internal) <- ranges
   }
+  if (methods::is(internal, "SingleCellExperiment"))
+    SingleCellExperiment::mainExpName(internal) <-
+      SingleCellExperiment::mainExpName(frame)
   views <- lapply(names(owners), function(assayName) {
     .subsetAssayView(before, name, assayName, withDimnames = FALSE)
   })
