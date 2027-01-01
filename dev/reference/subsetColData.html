@@ -9,7 +9,7 @@ Set colData to a subset."><meta name="robots" content="noindex"></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.8</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,39 +49,39 @@ Set colData to a subset."><meta name="robots" content="noindex"></head><body>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, <span class="va">parentColData</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, parentColData <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
-<span></span>
-<span><span class="co"># S4 method for class 'SubsetSummarizedExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, <span class="va">parentColData</span><span class="op">)</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, unlink <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SubsetSummarizedExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, parentColData <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'SubsetSummarizedExperiment'</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, unlink <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SubsetRangedSummarizedExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, <span class="va">parentColData</span><span class="op">)</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, parentColData <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SubsetRangedSummarizedExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, unlink <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SubsetSingleCellExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, <span class="va">parentColData</span><span class="op">)</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, parentColData <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SubsetSingleCellExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, unlink <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SubsetTreeSummarizedExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, <span class="va">parentColData</span><span class="op">)</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, parentColData <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SubsetTreeSummarizedExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, unlink <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SubsetSpatialExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, <span class="va">parentColData</span><span class="op">)</span></span>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, parentColData <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SubsetSpatialExperiment'</span></span>
-<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span></code></pre></div>
+<span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">x</span>, <span class="va">subsetName</span>, unlink <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">value</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -98,10 +98,23 @@ Set colData to a subset."><meta name="robots" content="noindex"></head><body>
 
 
 <dt id="arg-parentcoldata">parentColData<a class="anchor" aria-label="anchor" href="#arg-parentcoldata"></a></dt>
-<dd><p><code>logical(1)</code> Logical value indicating if parent
-colData should be combined or not. A subset's own column hides the
-main object's column of the same name, with a message if their values
-differ. Default <code>FALSE</code>.</p></dd>
+<dd><p><code>logical(1)</code> Whether to include the linked
+columns of the main object and of the subsets this one was made from,
+before its own. A column hides those of the same name from further up.
+<code>FALSE</code> gives only the subset's own columns. Default <code>TRUE</code>.</p></dd>
+
+
+<dt id="arg-unlink">unlink<a class="anchor" aria-label="anchor" href="#arg-unlink"></a></dt>
+<dd><p><code>TRUE</code>, <code>FALSE</code> or a character vector of column
+names. Store columns of <code>value</code> that have the name of a linked
+column but other values: with <code>TRUE</code>, every such column; with
+names, only those. Any other such column is an error, and nothing is
+stored. A message names each column that is unlinked. To change one
+column, use
+<code>colData(x, subsetName = "name", unlink = TRUE)$column &lt;- values</code>:
+the same with <code>subsetColData()</code> is an error, as R also passes
+<code>unlink</code> to the getter, which doesn't take it. Default
+<code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-value">value<a class="anchor" aria-label="anchor" href="#arg-value"></a></dt>
@@ -117,6 +130,11 @@ Use <code>subsetColnames&lt;-</code> to rename columns.</p></dd>
     <p>The <code>colData</code> from input object.</p>
 <p>Input object with <code>colData</code> stored.</p>
     </div>
+    <div class="section level2">
+    <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
+    <div class="dont-index"><p><code><a href="ExperimentSubset-rowData-colData.html">ExperimentSubset-rowData-colData</a></code>, on linked
+  columns and how setting them works.</p></div>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
@@ -128,7 +146,43 @@ Use <code>subsetColnames&lt;-</code> to rename columns.</p></dd>
 <span class="r-in"><span>cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">20</span>,<span class="fl">21</span>,<span class="fl">40</span>,<span class="fl">45</span>,<span class="fl">90</span>,<span class="fl">99</span>,<span class="fl">100</span>,<span class="fl">123</span>,<span class="fl">166</span>,<span class="fl">299</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>parentAssay <span class="op">=</span> <span class="st">"counts"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">subsetColData</span><span class="op">(</span><span class="va">es</span>, <span class="st">"subset1"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> DataFrame with 10 rows and 0 columns</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> DataFrame with 10 rows and 11 columns</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                      nGene      nUMI    orig.ident hash_maxID hash_secondID</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                  &lt;integer&gt; &lt;numeric&gt;      &lt;factor&gt;   &lt;factor&gt;      &lt;factor&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TTAGTTCTCGTAGGAG       530      1049 SeuratProject     KG1_C         THP1_C</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GGCTGGTGTCTCGTTC      3340     11522 SeuratProject     K562_A        K562_C</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TCGCGTTGTTAAGTAG      2511      7012 SeuratProject     K562_A        K562_B</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GGATGTTGTAGGCATG      3028      8012 SeuratProject     HEK_B         THP1_C</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> AATCGGTTCTGATACG       685      1066 SeuratProject     KG1_B         THP1_C</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GTTCTCGGTATGAAAC      3206      7977 SeuratProject     HEK_B         K562_B</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TCCACACTCTTTAGTC      2973      9170 SeuratProject     K562_B        KG1_A </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GCGCAGTAGATGCGAC       322       375 SeuratProject     HEK_C         THP1_B</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> CGGACACTCAAGAAGT      2866      8050 SeuratProject     K562_C        THP1_C</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TGACTTTGTCGCGAAA      1791      3734 SeuratProject     KG1_B         HEK_A </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                  hash_margin hto_classification hto_classification_global</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                    &lt;numeric&gt;           &lt;factor&gt;                  &lt;factor&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TTAGTTCTCGTAGGAG    0.675363      KG1_C                          Singlet </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GGCTGGTGTCTCGTTC    2.116550      K562_A_K562_C                  Doublet </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TCGCGTTGTTAAGTAG    2.332660      K562_A                         Singlet </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GGATGTTGTAGGCATG    2.496857      HEK_B                          Singlet </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> AATCGGTTCTGATACG    0.804983      KG1_B                          Singlet </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GTTCTCGGTATGAAAC    2.796861      HEK_B                          Singlet </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TCCACACTCTTTAGTC    2.689577      K562_B                         Singlet </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GCGCAGTAGATGCGAC    0.501198      Negative                       Negative</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> CGGACACTCAAGAAGT    3.159395      K562_C                         Singlet </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TGACTTTGTCGCGAAA    0.764383      KG1_B                          Singlet </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                   hash_ID    ident doublet_true_labels</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                  &lt;factor&gt; &lt;factor&gt;         &lt;character&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TTAGTTCTCGTAGGAG KG1_C    Singlet              Singlet</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GGCTGGTGTCTCGTTC Doublet  Doublet              Doublet</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TCGCGTTGTTAAGTAG K562_A   Singlet              Singlet</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GGATGTTGTAGGCATG HEK_B    Singlet              Singlet</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> AATCGGTTCTGATACG KG1_B    Singlet              Singlet</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GTTCTCGGTATGAAAC HEK_B    Singlet              Singlet</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TCCACACTCTTTAGTC K562_B   Singlet              Singlet</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GCGCAGTAGATGCGAC Negative Negative            Negative</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> CGGACACTCAAGAAGT K562_C   Singlet              Singlet</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> TGACTTTGTCGCGAAA KG1_B    Singlet              Singlet</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

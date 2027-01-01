@@ -11,7 +11,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.8</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -92,14 +92,16 @@ and of its altExps, needs a name that is not empty or <code>NA</code>.</p></dd>
 
 <dt id="arg-unlink">unlink<a class="anchor" aria-label="anchor" href="#arg-unlink"></a></dt>
 <dd><p><code>TRUE</code>, <code>FALSE</code> or a character vector of
-<code>assay</code> names. Store assays of <code>value</code> that have the name of
-an assay linked from the subset's parent but different values, as with
-<code>setSubsetAssay</code>: with <code>TRUE</code>, every such assay; with a
-character vector, only those it names. An assay of an altExp is named
+<code>assay</code> and column names. Store assays, and rowData and colData
+columns, of <code>value</code> that have the name of one linked from the
+subset's parent but different values, as with <code>setSubsetAssay</code>:
+with <code>TRUE</code>, every such assay and column; with a character vector,
+only those it names. A name applies to an assay, a rowData column and a
+colData column of that name. An assay of an altExp is named
 <code>"altExpName/assayName"</code>, such as <code>"ADT/counts"</code>. Any other
-such assay, of the main object or an altExp, is an error, and nothing
-is stored. A message names each assay that is unlinked.
-Names of assays that are not linked, or unchanged, are ignored, so
+such assay or column is an error, and nothing is stored. A message
+names each one that is unlinked.
+Names that are not linked, or unchanged, are ignored, so
 <code>unlink = "decontXcounts"</code> stores a changed <code>decontXcounts</code>
 but stops if <code>counts</code> was changed too. Default <code>FALSE</code>.</p></dd>
 
@@ -115,8 +117,10 @@ has, of the subset or of an altExp it stores. See
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Updated <code>ExperimentSubset</code> object. Linked assays that are
   in <code>value</code> hold the same values as what the subset sees (whatever
-  their dimnames, type or class) are not stored, and neither are the main
-  object's rowData and colData columns added by <code>getSubsetExperiment</code>.
+  their dimnames, type or class) are not stored, and neither are linked
+  rowData and colData columns with the same values (see
+  <code><a href="ExperimentSubset-rowData-colData.html">ExperimentSubset-rowData-colData</a></code>). Those missing from
+  <code>value</code> stay linked.
   altExps are stored as <code>altExp&lt;-</code> stores them (see
   <code><a href="ExperimentSubset-altExp.html">ExperimentSubset-altExp</a></code>): only the assays and data that
   differ from a linked altExp, and a linked altExp missing from

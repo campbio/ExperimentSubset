@@ -4,8 +4,7 @@
 `subsetSpatialData<-` are defunct, because `spatialData()` and
 `spatialData<-` are deprecated in SpatialExperiment, which now keeps
 these columns in `colData`. Use `subsetColData(x, subsetName)` to get
-them, which returns all of the subset's colData columns, with
-`parentColData = TRUE` to include the main object's, and
+them, which returns all of the colData columns the subset sees, and
 `colData(x, subsetName = "name")$column <- values` to add a column to a
 subset. `spatialData(x)` without `subsetName` is SpatialExperiment's
 method, unchanged.

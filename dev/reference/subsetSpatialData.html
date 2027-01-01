@@ -4,8 +4,7 @@
   are defunct, because spatialData() and spatialData&amp;lt;-
   are deprecated in SpatialExperiment, which now keeps these columns in
   colData. Use subsetColData(x, subsetName) to get them,
-  which returns all of the subset's colData columns, with
-  parentColData = TRUE to include the main object's, and
+  which returns all of the colData columns the subset sees, and
   colData(x, subsetName = &quot;name&quot;)$column &amp;lt;- values to add a
   column to a subset. spatialData(x) without subsetName
   is SpatialExperiment's method, unchanged."><meta property="og:description" content="subsetSpatialData(),
@@ -13,8 +12,7 @@
   are defunct, because spatialData() and spatialData&amp;lt;-
   are deprecated in SpatialExperiment, which now keeps these columns in
   colData. Use subsetColData(x, subsetName) to get them,
-  which returns all of the subset's colData columns, with
-  parentColData = TRUE to include the main object's, and
+  which returns all of the colData columns the subset sees, and
   colData(x, subsetName = &quot;name&quot;)$column &amp;lt;- values to add a
   column to a subset. spatialData(x) without subsetName
   is SpatialExperiment's method, unchanged."><meta name="robots" content="noindex"></head><body>
@@ -25,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.8</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -64,8 +62,7 @@
   are defunct, because <code>spatialData()</code> and <code>spatialData&lt;-</code>
   are deprecated in SpatialExperiment, which now keeps these columns in
   <code>colData</code>. Use <code>subsetColData(x, subsetName)</code> to get them,
-  which returns all of the subset's colData columns, with
-  <code>parentColData = TRUE</code> to include the main object's, and
+  which returns all of the colData columns the subset sees, and
   <code>colData(x, subsetName = "name")$column &lt;- values</code> to add a
   column to a subset. <code>spatialData(x)</code> without <code>subsetName</code>
   is SpatialExperiment's method, unchanged.</p>

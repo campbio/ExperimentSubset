@@ -45,15 +45,16 @@ setSubsetExperiment(x, subsetName, value, unlink = FALSE, dependents = "error")
 
 - unlink:
 
-  `TRUE`, `FALSE` or a character vector of `assay` names. Store assays
-  of `value` that have the name of an assay linked from the subset's
-  parent but different values, as with `setSubsetAssay`: with `TRUE`,
-  every such assay; with a character vector, only those it names. An
-  assay of an altExp is named `"altExpName/assayName"`, such as
-  `"ADT/counts"`. Any other such assay, of the main object or an altExp,
-  is an error, and nothing is stored. A message names each assay that is
-  unlinked. Names of assays that are not linked, or unchanged, are
-  ignored, so `unlink = "decontXcounts"` stores a changed
+  `TRUE`, `FALSE` or a character vector of `assay` and column names.
+  Store assays, and rowData and colData columns, of `value` that have
+  the name of one linked from the subset's parent but different values,
+  as with `setSubsetAssay`: with `TRUE`, every such assay and column;
+  with a character vector, only those it names. A name applies to an
+  assay, a rowData column and a colData column of that name. An assay of
+  an altExp is named `"altExpName/assayName"`, such as `"ADT/counts"`.
+  Any other such assay or column is an error, and nothing is stored. A
+  message names each one that is unlinked. Names that are not linked, or
+  unchanged, are ignored, so `unlink = "decontXcounts"` stores a changed
   `decontXcounts` but stops if `counts` was changed too. Default
   `FALSE`.
 
@@ -69,9 +70,11 @@ setSubsetExperiment(x, subsetName, value, unlink = FALSE, dependents = "error")
 
 Updated `ExperimentSubset` object. Linked assays that are in `value`
 hold the same values as what the subset sees (whatever their dimnames,
-type or class) are not stored, and neither are the main object's rowData
-and colData columns added by `getSubsetExperiment`. altExps are stored
-as `altExp<-` stores them (see
+type or class) are not stored, and neither are linked rowData and
+colData columns with the same values (see
+[`ExperimentSubset-rowData-colData`](https://campbio.github.io/ExperimentSubset/dev/reference/ExperimentSubset-rowData-colData.md)).
+Those missing from `value` stay linked. altExps are stored as `altExp<-`
+stores them (see
 [`ExperimentSubset-altExp`](https://campbio.github.io/ExperimentSubset/dev/reference/ExperimentSubset-altExp.md)):
 only the assays and data that differ from a linked altExp, and a linked
 altExp missing from `value` stays linked. Everything else in `value`

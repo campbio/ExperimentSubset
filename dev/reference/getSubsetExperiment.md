@@ -37,12 +37,11 @@ getSubsetExperiment(x, subsetName, parentData = TRUE)
 
 - parentData:
 
-  `logical(1)` Include the main object's rowData and colData columns for
-  the subset's rows and columns, as with `parentRowData` and
-  `parentColData`. They are marked so that `setSubsetExperiment` doesn't
-  store copies of them. A subset's own column hides the main object's
-  column of the same name, with a message if their values differ.
-  Default `TRUE`.
+  `logical(1)` Include the rowData and colData columns linked from the
+  main object and from the subsets this one was made from, as with
+  `parentRowData` and `parentColData` (see
+  [`ExperimentSubset-rowData-colData`](https://campbio.github.io/ExperimentSubset/dev/reference/ExperimentSubset-rowData-colData.md)).
+  `setSubsetExperiment` doesn't store copies of them. Default `TRUE`.
 
 ## Value
 
@@ -50,9 +49,9 @@ An object of the main object's class with the subset's rows and columns
 and row and column names. Its assays are every assay the subset sees,
 its own and those linked from its parent, under their names, with the
 subset's primary assay first. Its rowData and colData are the subset's,
-after the main object's columns if `parentData = TRUE`. Its altExps are
-every altExp the subset sees, its own and those linked from the main
-object or a parent subset, cut to its columns (see
+after the linked columns if `parentData = TRUE`. Its altExps are every
+altExp the subset sees, its own and those linked from the main object or
+a parent subset, cut to its columns (see
 [`ExperimentSubset-altExp`](https://campbio.github.io/ExperimentSubset/dev/reference/ExperimentSubset-altExp.md)).
 Its reducedDims and metadata are the subset's. Everything else, such as
 row ranges, row and column trees, spatial coordinates, images,

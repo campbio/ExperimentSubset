@@ -39,7 +39,7 @@ a subset, removed with removeSubset.
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.8</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -134,8 +134,9 @@ happens to the subsets made from what is removed.</p><ul><li><p><code>"error"</c
     its parent <code>(own copy)</code>, as for a subset that already stored
     its own copy of what is removed. For <code>removeSubset</code>, a subset made
     from a removed subset is then made from that subset's parent
-    instead, with its own copy of the assays, altExps, spatial
-    coordinates and trees it saw from the removed subset; one made with
+    instead, with its own copy of the assays, altExps, rowData and
+    colData columns, spatial coordinates and trees it saw from the
+    removed subset; one made with
     <code>createSubset(altExp =)</code> from the removed subset's altExp can
     only be kept if its parent's altExp has the same rows. When a
     whole altExp is removed, <code>"keep"</code> is not

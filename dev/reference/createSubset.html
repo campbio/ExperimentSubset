@@ -11,7 +11,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.8</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -150,7 +150,8 @@ Default <code>NULL</code>.</p></dd>
   subset sees every assay of the altExp as its parent does, linked and
   cut to its rows and cells, and stores its own with
   <code><a href="setSubsetAssay.html">setSubsetAssay()</a></code>, with the usual <code>unlink</code> rules. Its
-  rowData with <code>parentRowData = TRUE</code> is the altExp's, and
+  rowData links to the altExp's in the same way, and its colData to that
+  of the main object and of the subsets it was made from.
   <code><a href="getSubsetExperiment.html">getSubsetExperiment()</a></code> returns an object of the altExp's class.
   Subsets made from it, without <code>altExp</code>, pick its rows and cells.
   It doesn't see the main object's altExps. A row tree doesn't apply to

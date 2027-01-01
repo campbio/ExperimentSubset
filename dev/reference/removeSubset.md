@@ -67,11 +67,12 @@ removeSubset(x, subsetName, dependents = "error")
     marks its parent `(own copy)`, as for a subset that already stored
     its own copy of what is removed. For `removeSubset`, a subset made
     from a removed subset is then made from that subset's parent
-    instead, with its own copy of the assays, altExps, spatial
-    coordinates and trees it saw from the removed subset; one made with
-    `createSubset(altExp =)` from the removed subset's altExp can only
-    be kept if its parent's altExp has the same rows. When a whole
-    altExp is removed, `"keep"` is not supported yet.
+    instead, with its own copy of the assays, altExps, rowData and
+    colData columns, spatial coordinates and trees it saw from the
+    removed subset; one made with `createSubset(altExp =)` from the
+    removed subset's altExp can only be kept if its parent's altExp has
+    the same rows. When a whole altExp is removed, `"keep"` is not
+    supported yet.
 
   - `"remove"` removes them, and every subset made from them, with a
     warning naming them.

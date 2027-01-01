@@ -4,14 +4,37 @@ Get or set the `rowData` or `colData` of a subset by naming it with
 `subsetName`. Without `subsetName`, these methods act on the main
 object, as for the class `x` extends.
 
-A subset stores only its own columns. With `parentRowData = TRUE` or
-`parentColData = TRUE`, the main object's columns come first, for the
-subset's rows or columns, and a subset's own column hides the main
-object's column of the same name, with a message if their values differ.
-When setting a subset's data, columns that came from the main object, in
-data read with `parentRowData = TRUE` or `parentColData = TRUE`, are
-left out with a message, so only the subset's own are stored. To add one
-column, use `colData(x, subsetName = "name")$column <- values`.
+A subset sees the columns of the main object, then those of each subset
+it was made from, directly or through other subsets, then its own. The
+columns of its parents are linked, as assays are: they are looked up at
+each read, so a change to them is seen in the subset, and they aren't
+stored again. A column hides those of the same name from further up. The
+rowData of a subset made with `createSubset(altExp =)` is that altExp's,
+as its rows are the altExp's features.
+
+To add one column, use
+`colData(x, subsetName = "name")$column <- values`. When setting a
+subset's data:
+
+- A linked column with the same values isn't stored. The names of the
+  values don't matter, nor whether they are integer or double, or an
+  `Rle` or a plain vector. A factor and a character vector do differ.
+
+- A linked column with other values is an error, unless `unlink` allows
+  it. The subset then stores its own, with a message, and the subsets
+  made from it see that one.
+
+- A linked column that `value` doesn't have stays linked. So it can't be
+  removed in a subset, and renaming it stores a copy under the new name.
+
+- The subset's own columns are replaced by those in `value`. Setting one
+  to `NULL` removes it, and a linked column of that name is seen again.
+
+- Changes to the metadata of a linked column (its row of `mcols()`)
+  aren't stored.
+
+The `sample_id` of a `SpatialExperiment` is always the main object's,
+and changing it in a subset is an error, even with `unlink`.
 
 ## Usage
 
@@ -143,12 +166,22 @@ colData(x, ...) <- value
   `parentRowData`
 
   : `logical(1)` For `rowData()` of a subset, whether to include the
-    main object's columns. Default `FALSE`.
+    linked columns of its parents; `FALSE` gives only the subset's own.
+    Default `TRUE`.
 
   `parentColData`
 
-  : `logical(1)` For `colData()` of a subset, whether to include the
-    main object's columns. Default `FALSE`.
+  : `logical(1)` The same for `colData()`. Default `TRUE`.
+
+  `unlink`
+
+  : For `rowData<-` and `colData<-` with `subsetName`: `TRUE`, `FALSE`
+    or a character vector of column names. Store columns of `value` that
+    have the name of a linked column but other values: with `TRUE`,
+    every such column; with names, only those. Any other such column is
+    an error, and nothing is stored. A message names each column that is
+    unlinked. Default `FALSE`. Any other value is an error without
+    `subsetName`.
 
   Without `subsetName`, other arguments are passed on to the method of
   the class `x` extends.
@@ -157,12 +190,12 @@ colData(x, ...) <- value
 
   A `DataFrame` with one row per row (`rowData<-`) or column
   (`colData<-`) of the subset or the main object, or `NULL` to remove
-  all columns (a `SpatialExperiment` keeps its `sample_id` column). For
-  a subset, a `data.frame` is also accepted and converted to a
-  `DataFrame`; for the main object, `colData<-` with a `data.frame` is
-  an error. For a subset, the rownames of `value` must be `NULL` or the
-  subset's row names (`rowData<-`) or column names (`colData<-`), in the
-  same order.
+  all columns, or all of the subset's own (a `SpatialExperiment` keeps
+  its `sample_id` column). For a subset, a `data.frame` is also accepted
+  and converted to a `DataFrame`; for the main object, `colData<-` with
+  a `data.frame` is an error. For a subset, the rownames of `value` must
+  be `NULL` or the subset's row names (`rowData<-`) or column names
+  (`colData<-`), in the same order.
 
 ## Value
 
@@ -191,21 +224,8 @@ es$sample <- rep(c("A", "B"), each = 10)
 es <- createSubset(es, subsetName = "first", rows = 1:5, cols = 1:8)
 # a cluster label for each of the subset's 8 cells
 colData(es, subsetName = "first")$cluster <- rep(1:2, times = 4)
-# the subset's own columns
+# the main object's columns, linked, then the subset's own
 colData(es, subsetName = "first")
-#> DataFrame with 8 rows and 1 column
-#>         cluster
-#>       <integer>
-#> cell1         1
-#> cell2         2
-#> cell3         1
-#> cell4         2
-#> cell5         1
-#> cell6         2
-#> cell7         1
-#> cell8         2
-# with the main object's columns first
-colData(es, subsetName = "first", parentColData = TRUE)
 #> DataFrame with 8 rows and 2 columns
 #>            sample   cluster
 #>       <character> <integer>
@@ -217,7 +237,50 @@ colData(es, subsetName = "first", parentColData = TRUE)
 #> cell6           A         2
 #> cell7           A         1
 #> cell8           A         2
-# the subset's rowData, which has no columns yet
-rowData(es, subsetName = "first")
-#> DataFrame with 5 rows and 0 columns
+# only the subset's own columns
+colData(es, subsetName = "first", parentColData = FALSE)
+#> DataFrame with 8 rows and 1 column
+#>         cluster
+#>       <integer>
+#> cell1         1
+#> cell2         2
+#> cell3         1
+#> cell4         2
+#> cell5         1
+#> cell6         2
+#> cell7         1
+#> cell8         2
+# other values for a linked column need unlink
+colData(es, subsetName = "first", unlink = "sample")$sample <- "C"
+#> Subset 'first' now stores its own 'sample', unlinked from the colData of the main object.
+colData(es, subsetName = "first")
+#> DataFrame with 8 rows and 2 columns
+#>            sample   cluster
+#>       <character> <integer>
+#> cell1           C         1
+#> cell2           C         2
+#> cell3           C         1
+#> cell4           C         2
+#> cell5           C         1
+#> cell6           C         2
+#> cell7           C         1
+#> cell8           C         2
+# the main object's column is unchanged
+es$sample
+#>  [1] "A" "A" "A" "A" "A" "A" "A" "A" "A" "A" "B" "B" "B" "B" "B" "B" "B" "B" "B"
+#> [20] "B"
+# without its own column, the subset sees the linked one again
+colData(es, subsetName = "first")$sample <- NULL
+colData(es, subsetName = "first")
+#> DataFrame with 8 rows and 2 columns
+#>            sample   cluster
+#>       <character> <integer>
+#> cell1           A         1
+#> cell2           A         2
+#> cell3           A         1
+#> cell4           A         2
+#> cell5           A         1
+#> cell6           A         2
+#> cell7           A         1
+#> cell8           A         2
 ```

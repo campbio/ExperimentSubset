@@ -102,8 +102,9 @@ object or a subset sees it:
 every assay of the altExp as its parent does, linked and cut to its rows
 and cells, and stores its own with
 [`setSubsetAssay()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetAssay.md),
-with the usual `unlink` rules. Its rowData with `parentRowData = TRUE`
-is the altExp's, and
+with the usual `unlink` rules. Its rowData links to the altExp's in the
+same way, and its colData to that of the main object and of the subsets
+it was made from.
 [`getSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/getSubsetExperiment.md)
 returns an object of the altExp's class. Subsets made from it, without
 `altExp`, pick its rows and cells. It doesn't see the main object's

@@ -1,5 +1,65 @@
 # Changelog
 
+## ExperimentSubset 1.25.9 (2026-12-31)
+
+- The colData and rowData of a subset are now linked to its parents, as
+  its assays are
+  ([\#50](https://github.com/campbio/ExperimentSubset/issues/50), ADR
+  0010). A subset sees the main object’s columns, then those of each
+  subset it was made from, then its own, without storing them again: a
+  column added to subset `clean` is seen in a subset `tcells` made from
+  it, and a change to it too. A column hides those of the same name from
+  further up. The rowData of a subset made with `createSubset(altExp =)`
+  links to the altExp’s. This changes behavior in four ways:
+  - **`colData(x, subsetName = "s")`,
+    [`subsetColData()`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetColData.md),
+    `rowData(x, subsetName = "s")` and
+    [`subsetRowData()`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetRowData.md)
+    return the linked columns by default.** Before, they returned only
+    the subset’s own. Code that counts columns, or takes them by
+    position, needs `parentColData = FALSE` or `parentRowData = FALSE`,
+    which give only the subset’s own. With `TRUE`, now the default, they
+    include the columns of every parent rather than only the main
+    object’s, and so does
+    [`getSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/getSubsetExperiment.md).
+    Any other value of these arguments, and of `parentData`, is an
+    error. Before, `NULL` meant `FALSE`
+  - **Storing other values under the name of a linked column needs
+    `unlink`**, as for a linked assay: “‘cluster’ in subset ‘tcells’ is
+    linked to the colData of subset ‘clean’. Set unlink = TRUE or unlink
+    =”cluster” to store a separate ‘cluster’ computed on the cells of
+    ‘tcells’.” Before, the setters stored it, and
+    [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md),
+    or a setter given data read with the main object’s columns, dropped
+    the new values. `colData<-` and `rowData<-` with `subsetName`,
+    `subsetColData<-` and `subsetRowData<-` have a new `unlink`
+    argument, and that of
+    [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)
+    now covers columns as well as assays. So a tool that is run again on
+    a subset, such as decontX, needs `unlink` for the columns it
+    overwrites, such as `decontX_contamination`. Linked columns that are
+    unchanged aren’t stored, and there is no longer a message about
+    them, or about columns that hide others when they are read
+  - **`removeSubset(dependents = "keep")` stores in each kept subset the
+    columns it saw from the removed one**, with a message such as
+    “Subset ‘tcells’ now stores its own colData column ‘cluster’.”
+  - The `sample_id` of a subset of a `SpatialExperiment` is always the
+    main object’s current one, also with `parentColData = FALSE`, which
+    gave the subset’s stored copy before. Changing it in a subset is an
+    error. Before, it was dropped, or stored only in the subset’s copy
+
+  Objects saved before this work as they are: a column that a subset
+  stored, such as a copy of the main object’s, stays the subset’s own
+  and hides the linked one. Set it to `NULL` to link it again
+- [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)
+  no longer drops changes to assays, or altExp assays, that are a
+  `DelayedMatrix` (such as an `HDF5Matrix`) or a `SparseArray` matrix.
+  The check for changes to a linked assay took any two such matrices as
+  equal, so the subset silently kept its old values. They now need
+  `unlink`, as changes to other assays do. Objects with ordinary or
+  `dgCMatrix` assays weren’t affected
+  ([\#50](https://github.com/campbio/ExperimentSubset/issues/50))
+
 ## ExperimentSubset 1.25.8 (2026-12-29)
 
 - [`createSubset()`](https://campbio.github.io/ExperimentSubset/dev/reference/createSubset.md)

@@ -344,12 +344,31 @@ stores what
 [`runCellQC()`](https://rdrr.io/pkg/singleCellTK/man/runCellQC.html)
 added in the `filtered` subset. The counts and the antibody counts are
 unchanged, so they are not copied, and neither are the main object’s
-colData columns.
+colData columns: the subset sees those linked, before the ones it stores
+itself.
 
 \
 `# store the QC results in the subset`\
 `es`` ``<-`` `[`setSubsetExperiment`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)`(``es``, subsetName ``=`` ``"filtered"``, value ``=`` ``filteredCells``)`\
+\
+`# all the columns the subset sees, and those it stores itself`\
 [`colnames`](https://rdrr.io/r/base/colnames.html)`(`[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, subsetName ``=`` ``"filtered"``)``)`
+
+    ##  [1] "Sample"                              "Barcode"                            
+    ##  [3] "dropletUtils_emptyDrops_total"       "dropletUtils_emptyDrops_logprob"    
+    ##  [5] "dropletUtils_emptyDrops_pvalue"      "dropletUtils_emptyDrops_limited"    
+    ##  [7] "dropletUtils_emptyDrops_fdr"         "dropletUtils_BarcodeRank_Knee"      
+    ##  [9] "dropletUtils_BarcodeRank_Inflection" "sum"                                
+    ## [11] "detected"                            "percent.top_50"                     
+    ## [13] "percent.top_100"                     "percent.top_200"                    
+    ## [15] "percent.top_500"                     "mito_sum"                           
+    ## [17] "mito_detected"                       "mito_percent"                       
+    ## [19] "total"                               "scDblFinder_sample"                 
+    ## [21] "scDblFinder_doublet_call"            "scDblFinder_doublet_score"          
+    ## [23] "scDblFinder_weighted"                "scDblFinder_cxds_score"
+
+\
+[`colnames`](https://rdrr.io/r/base/colnames.html)`(`[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, subsetName ``=`` ``"filtered"``, parentColData ``=`` ``FALSE``)``)`
 
     ##  [1] "sum"                       "detected"                 
     ##  [3] "percent.top_50"            "percent.top_100"          
@@ -745,12 +764,32 @@ of `clean`, then repeat the analysis on them alone.
     ## [1] 33538  1753
 
 The new subset already sees the assays of `clean`, and those `clean`
-sees in turn, linked rather than copied:
+sees in turn, linked rather than copied. The same goes for the colData
+columns, such as `label` from `clean` and `mito_percent` from
+`filtered`:
 
 \
 [`subsetAssayNames`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetAssayNames.md)`(``es``, subsetName ``=`` ``"tcells"``)`
 
     ## [1] "counts"         "decontaminated" "lognormalized"
+
+\
+[`colnames`](https://rdrr.io/r/base/colnames.html)`(`[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, subsetName ``=`` ``"tcells"``)``)`
+
+    ##  [1] "Sample"                              "Barcode"                            
+    ##  [3] "dropletUtils_emptyDrops_total"       "dropletUtils_emptyDrops_logprob"    
+    ##  [5] "dropletUtils_emptyDrops_pvalue"      "dropletUtils_emptyDrops_limited"    
+    ##  [7] "dropletUtils_emptyDrops_fdr"         "dropletUtils_BarcodeRank_Knee"      
+    ##  [9] "dropletUtils_BarcodeRank_Inflection" "sum"                                
+    ## [11] "detected"                            "percent.top_50"                     
+    ## [13] "percent.top_100"                     "percent.top_200"                    
+    ## [15] "percent.top_500"                     "mito_sum"                           
+    ## [17] "mito_detected"                       "mito_percent"                       
+    ## [19] "total"                               "scDblFinder_sample"                 
+    ## [21] "scDblFinder_doublet_call"            "scDblFinder_doublet_score"          
+    ## [23] "scDblFinder_weighted"                "scDblFinder_cxds_score"             
+    ## [25] "contamination"                       "cluster"                            
+    ## [27] "label"
 
 A cell’s log-normalised values depend on its own counts and size factor,
 so the T cells reuse `lognormalized` from `clean`, as subclustering
@@ -832,12 +871,16 @@ cells are included, so we compute them again on the T cells.
 
 [`setSubsetExperiment()`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)
 stores the reduced dimensions and colData columns we added in the
-`tcells` subset. The assays and the `ADT` are unchanged, so they stay
-linked and nothing is copied.
+`tcells` subset. The assays, the `ADT` and the other colData columns are
+unchanged, so they stay linked and nothing is copied. The T cells
+already see a `cluster` column, the clusters of `clean`. With
+`unlink = "cluster"` they store their own instead, and those of `clean`
+don’t change; without it, this would be an error.
 
 \
-`# store the T-cell results`\
-`es`` ``<-`` `[`setSubsetExperiment`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)`(``es``, subsetName ``=`` ``"tcells"``, value ``=`` ``tcells``)`
+`# store the T-cell results, with the T cells' own clusters`\
+`es`` ``<-`` `[`setSubsetExperiment`](https://campbio.github.io/ExperimentSubset/dev/reference/setSubsetExperiment.md)`(``es``, subsetName ``=`` ``"tcells"``, value ``=`` ``tcells``,`\
+`                          unlink ``=`` ``"cluster"``)`
 
 As for the clean cells, the T cells’ variable genes become a subset of
 rows, `tcells.variable`, which stores their z-scores.
@@ -964,8 +1007,8 @@ positions, and only what was computed for them: `decontaminated` in
 `clean`; `scaled` in the two variable-gene subsets; the T cells’ own
 `decontPro` and `clr`; and the colData, rowData and reduced dimensions
 added along the way. A linked assay, such as the T cells’
-`lognormalized` or their antibody `counts`, is only built when it is
-read.
+`lognormalized` or their antibody `counts`, or a linked column, such as
+their `label`, is only built when it is read.
 
 \
 `# the whole object`\
@@ -1060,7 +1103,7 @@ are named after the methods.
     ##  [7] singleCellTK_2.25.4             DelayedArray_0.41.0            
     ##  [9] SparseArray_1.15.0              S4Arrays_1.15.6                
     ## [11] abind_1.4-8                     Matrix_1.7-8                   
-    ## [13] ExperimentSubset_1.25.8         TreeSummarizedExperiment_2.23.0
+    ## [13] ExperimentSubset_1.25.9         TreeSummarizedExperiment_2.23.0
     ## [15] Biostrings_2.83.1               XVector_0.55.0                 
     ## [17] SpatialExperiment_1.25.0        scuttle_1.25.0                 
     ## [19] DropletUtils_1.35.0             SingleCellExperiment_1.37.1    

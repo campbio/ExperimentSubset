@@ -22,7 +22,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.8</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -363,11 +363,28 @@ on every run.</p>
 <p><code><a href="../reference/setSubsetExperiment.html">setSubsetExperiment()</a></code> stores what
 <code><a href="https://rdrr.io/pkg/singleCellTK/man/runCellQC.html" class="external-link">runCellQC()</a></code> added in the <code>filtered</code> subset. The
 counts and the antibody counts are unchanged, so they are not copied,
-and neither are the main object’s colData columns.</p>
+and neither are the main object’s colData columns: the subset sees those
+linked, before the ones it stores itself.</p>
 <div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># store the QC results in the subset</span></span>
 <span><span class="va">es</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setSubsetExperiment.html">setSubsetExperiment</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"filtered"</span>, value <span class="op">=</span> <span class="va">filteredCells</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># all the columns the subset sees, and those it stores itself</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">colData</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"filtered"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##  [1] "Sample"                              "Barcode"                            </span></span>
+<span><span class="co">##  [3] "dropletUtils_emptyDrops_total"       "dropletUtils_emptyDrops_logprob"    </span></span>
+<span><span class="co">##  [5] "dropletUtils_emptyDrops_pvalue"      "dropletUtils_emptyDrops_limited"    </span></span>
+<span><span class="co">##  [7] "dropletUtils_emptyDrops_fdr"         "dropletUtils_BarcodeRank_Knee"      </span></span>
+<span><span class="co">##  [9] "dropletUtils_BarcodeRank_Inflection" "sum"                                </span></span>
+<span><span class="co">## [11] "detected"                            "percent.top_50"                     </span></span>
+<span><span class="co">## [13] "percent.top_100"                     "percent.top_200"                    </span></span>
+<span><span class="co">## [15] "percent.top_500"                     "mito_sum"                           </span></span>
+<span><span class="co">## [17] "mito_detected"                       "mito_percent"                       </span></span>
+<span><span class="co">## [19] "total"                               "scDblFinder_sample"                 </span></span>
+<span><span class="co">## [21] "scDblFinder_doublet_call"            "scDblFinder_doublet_score"          </span></span>
+<span><span class="co">## [23] "scDblFinder_weighted"                "scDblFinder_cxds_score"</span></span></code></pre>
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">colData</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"filtered"</span>, parentColData <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##  [1] "sum"                       "detected"                 </span></span>
 <span><span class="co">##  [3] "percent.top_50"            "percent.top_100"          </span></span>
 <span><span class="co">##  [5] "percent.top_200"           "percent.top_500"          </span></span>
@@ -385,7 +402,7 @@ much of each cell’s counts comes from ambient RNA, the free-floating RNA
 in every droplet, and removes it. It estimates the ambient profile from
 the cells themselves. Like <code><a href="https://rdrr.io/pkg/singleCellTK/man/runCellQC.html" class="external-link">runCellQC()</a></code>,
 <code><a href="https://campbio.github.io/decontX/reference/decontX.html" class="external-link">decontX()</a></code> sets its own seed by default.</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://campbio.github.io/decontX/" class="external-link">decontX</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># counts of the cells</span></span>
@@ -396,7 +413,7 @@ the cells themselves. Like <code><a href="https://rdrr.io/pkg/singleCellTK/man/r
 <p>The decontaminated counts become an assay of the
 <code>filtered</code> subset, and the estimated contamination becomes a
 colData column.</p>
-<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># store the decontaminated counts in the subset</span></span>
 <span><span class="va">decontaminatedCounts</span> <span class="op">&lt;-</span> <span class="va">decontamination</span><span class="op">$</span><span class="va">decontXcounts</span></span>
 <span><span class="va">es</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setSubsetAssay.html">setSubsetAssay</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"filtered"</span>,</span>
@@ -416,13 +433,13 @@ about 15%, and a smaller group, probably damaged cells, has far more. We
 keep cells that have at least 300 detected genes, at most 15% of counts
 from mitochondrial genes, at most 30% contamination, and that
 scDblFinder calls singlets.</p>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the QC columns of the filtered cells</span></span>
 <span><span class="va">filteredData</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">colData</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"filtered"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">filteredData</span><span class="op">$</span><span class="va">mito_percent</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
 <span><span class="co">##   0.000   7.230   8.995  14.786  13.335  93.907</span></span></code></pre>
-<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># each QC rule</span></span>
 <span><span class="va">enoughGenes</span> <span class="op">&lt;-</span> <span class="va">filteredData</span><span class="op">$</span><span class="va">detected</span> <span class="op">&gt;=</span> <span class="fl">300</span></span>
 <span><span class="va">lowMito</span> <span class="op">&lt;-</span> <span class="va">filteredData</span><span class="op">$</span><span class="va">mito_percent</span> <span class="op">&lt;=</span> <span class="fl">15</span></span>
@@ -441,7 +458,7 @@ counts: its <code>parentAssay</code> is
 <code>decontaminated</code> stored in the subset <code>filtered</code>.
 It sees the antibody counts of its cells as well, still from the main
 object.</p>
-<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the high-quality cells, from the decontaminated counts</span></span>
 <span><span class="va">cellsToKeep</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">keepCells</span><span class="op">)</span></span>
 <span><span class="va">es</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/createSubset.html">createSubset</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"clean"</span>, cols <span class="op">=</span> <span class="va">cellsToKeep</span>,</span>
@@ -458,7 +475,7 @@ or in its subset of variable genes.</p>
 <p><strong>Normalisation.</strong> Counts are divided by each cell’s
 size factor and log-transformed. <code>delayed = FALSE</code> computes
 the values now, rather than each time they are read.</p>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/libscran/scrapper" class="external-link">scrapper</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># decontaminated counts of the clean cells</span></span>
@@ -475,7 +492,7 @@ the values now, rather than each time they are read.</p>
 expression varies most across the clean cells, and keep them as a subset
 of rows, <code>clean.variable</code>, made from the log-normalised
 values.</p>
-<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># variance of each gene, and the 2,000 most variable</span></span>
 <span><span class="va">geneVariances</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/scrapper/man/modelGeneVariances.html" class="external-link">modelGeneVariances</a></span><span class="op">(</span><span class="va">lognormalized</span><span class="op">)</span></span>
 <span><span class="va">geneResiduals</span> <span class="op">&lt;-</span> <span class="va">geneVariances</span><span class="op">$</span><span class="va">statistics</span><span class="op">$</span><span class="va">residuals</span></span>
@@ -493,7 +510,7 @@ deviation 1. Only the variable genes are scaled: only they go into the
 PCA, and z-scores, which are rarely zero, take far more memory than the
 sparse log-normalised values. The z-scores are stored in the
 <code>clean.variable</code> subset.</p>
-<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># z-scores of each variable gene; scale() works on columns, so we</span></span>
 <span><span class="co"># transpose to one column per gene and back</span></span>
 <span><span class="va">variableDense</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">variableLognormalized</span><span class="op">)</span></span>
@@ -511,12 +528,12 @@ column per cell, the layout the other scrapper functions take; reduced
 dimensions are stored with one row per cell, so we transpose them for
 storing. scrapper’s PCA, clustering and UMAP use fixed seeds by default,
 so they give the same results on every run.</p>
-<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># principal components of the z-scores of the variable genes</span></span>
 <span><span class="va">pca</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/scrapper/man/runPca.html" class="external-link">runPca</a></span><span class="op">(</span><span class="va">scaled</span><span class="op">)</span></span>
 <span><span class="va">cellPcs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">pca</span><span class="op">$</span><span class="va">components</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SingleCellExperiment/man/reducedDims.html" class="external-link">reducedDim</a></span><span class="op">(</span><span class="va">es</span>, <span class="st">"reduction.pca"</span>, subsetName <span class="op">=</span> <span class="st">"clean"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">cellPcs</span></span></code></pre></div>
-<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># a nearest-neighbour graph of the cells, and its clusters</span></span>
 <span><span class="va">neighbourGraph</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/scrapper/man/buildSnnGraph.html" class="external-link">buildSnnGraph</a></span><span class="op">(</span><span class="va">pca</span><span class="op">$</span><span class="va">components</span><span class="op">)</span></span>
 <span><span class="va">clusters</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/scrapper/man/clusterGraph.html" class="external-link">clusterGraph</a></span><span class="op">(</span><span class="va">neighbourGraph</span><span class="op">)</span></span>
@@ -531,7 +548,7 @@ so they give the same results on every run.</p>
 <p><em>Direct style.</em> SingleR labels each cell with the most similar
 cell type in a reference, here the Monaco immune reference from
 celldex.</p>
-<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/SingleR-inc/SingleR" class="external-link">SingleR</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/LTLA/celldex" class="external-link">celldex</a></span><span class="op">)</span></span>
 <span></span>
@@ -542,7 +559,7 @@ celldex.</p>
 <span>                       labels <span class="op">=</span> <span class="va">monaco</span><span class="op">$</span><span class="va">label.main</span><span class="op">)</span></span></code></pre></div>
 <p>The clusters and labels go into the <code>clean</code> subset’s
 colData, and a few known marker genes are flagged in its rowData.</p>
-<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># clusters and labels in the subset's colData</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">colData</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"clean"</span><span class="op">)</span><span class="op">$</span><span class="va">cluster</span> <span class="op">&lt;-</span> <span class="va">clusters</span><span class="op">$</span><span class="va">membership</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">colData</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"clean"</span><span class="op">)</span><span class="op">$</span><span class="va">label</span> <span class="op">&lt;-</span> <span class="va">predictions</span><span class="op">$</span><span class="va">labels</span></span>
@@ -552,14 +569,14 @@ colData, and a few known marker genes are flagged in its rowData.</p>
 <span><span class="co">##             278            1065             173             116            1203 </span></span>
 <span><span class="co">##        NK cells         T cells </span></span>
 <span><span class="co">##             315             515</span></span></code></pre>
-<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># marker genes flagged in the subset's rowData</span></span>
 <span><span class="va">markers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"CD4"</span>, <span class="st">"CD8A"</span>, <span class="st">"MS4A1"</span>, <span class="st">"CD14"</span>, <span class="st">"FCGR3A"</span>, <span class="st">"NKG7"</span>,</span>
 <span>             <span class="st">"LYZ"</span>, <span class="st">"PPBP"</span><span class="op">)</span></span>
 <span><span class="va">cleanGenes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/subsetRownames.html">subsetRownames</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"clean"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">rowData</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"clean"</span><span class="op">)</span><span class="op">$</span><span class="va">marker</span> <span class="op">&lt;-</span> <span class="va">cleanGenes</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">markers</span></span></code></pre></div>
 <p>We take the subset out again to plot it with scater.</p>
-<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://bioconductor.org/packages/scater/" class="external-link">scater</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># the clean cells, coloured by cell type</span></span>
@@ -576,7 +593,7 @@ decontX’s <code><a href="https://campbio.github.io/decontX/reference/decontPro
 antibody in each cell and removes it. It needs a cell type for each
 cell, for which we use the RNA clusters, numbered from 1 as
 <code><a href="https://campbio.github.io/decontX/reference/decontPro.html" class="external-link">decontPro()</a></code> expects.</p>
-<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the antibody counts of the clean cells, still read from the main object</span></span>
 <span><span class="va">cleanAdt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/SingleCellExperiment/man/altExps.html" class="external-link">altExp</a></span><span class="op">(</span><span class="va">es</span>, <span class="st">"ADT"</span>, subsetName <span class="op">=</span> <span class="st">"clean"</span><span class="op">)</span></span>
 <span><span class="va">cleanAdtCounts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/BiocGenerics/man/dge.html" class="external-link">counts</a></span><span class="op">(</span><span class="va">cleanAdt</span><span class="op">)</span></span>
@@ -590,7 +607,7 @@ main object has every droplet, so they are at hand: we use the droplets
 that neither Cell Ranger nor emptyDrops called as cells but that have
 some antibody counts. Droplets that only one of them calls may hold a
 cell, whose antibodies aren’t background.</p>
-<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb59"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the antibody counts of every droplet, and each droplet's total</span></span>
 <span><span class="va">allAdt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/SingleCellExperiment/man/altExps.html" class="external-link">altExp</a></span><span class="op">(</span><span class="va">es</span>, <span class="st">"ADT"</span><span class="op">)</span></span>
 <span><span class="va">allAdtCounts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/BiocGenerics/man/dge.html" class="external-link">counts</a></span><span class="op">(</span><span class="va">allAdt</span><span class="op">)</span></span>
@@ -601,12 +618,12 @@ cell, whose antibodies aren’t background.</p>
 <span><span class="va">isAmbient</span> <span class="op">&lt;-</span> <span class="va">notCell</span> <span class="op">&amp;</span> <span class="va">adtTotals</span> <span class="op">&gt;</span> <span class="fl">0</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">isAmbient</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 317164</span></span></code></pre>
-<div class="sourceCode" id="cb59"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb61"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ambientCounts</span> <span class="op">&lt;-</span> <span class="va">allAdtCounts</span><span class="op">[</span>, <span class="va">isAmbient</span><span class="op">]</span></span></code></pre></div>
 <p><code><a href="https://campbio.github.io/decontX/reference/decontPro.html" class="external-link">decontPro()</a></code> fits a model to the counts of the clean
 cells, which takes a few minutes and prints its progress, hidden here.
 It sets its own seed, so the results are the same on every run.</p>
-<div class="sourceCode" id="cb60"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb62"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># estimate and remove the background of each antibody in each cell</span></span>
 <span><span class="va">proteinDecontamination</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://campbio.github.io/decontX/reference/decontPro.html" class="external-link">decontPro</a></span><span class="op">(</span><span class="va">cleanAdtCounts</span>, <span class="va">cellTypes</span>,</span>
 <span>                                    ambient_counts <span class="op">=</span> <span class="va">ambientCounts</span><span class="op">)</span></span>
@@ -622,11 +639,11 @@ and store that back with
 stores only what is new: <code>counts</code> is unchanged, so it stays
 linked to the main object’s, and the object grows by about the size of
 the new matrix.</p>
-<div class="sourceCode" id="cb61"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb63"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># size of the object before</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/object.size.html" class="external-link">object.size</a></span><span class="op">(</span><span class="va">es</span><span class="op">)</span>, units <span class="op">=</span> <span class="st">"MB"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "3675.1 Mb"</span></span></code></pre>
-<div class="sourceCode" id="cb63"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb65"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># add the decontaminated counts to the clean cells' ADT and store it</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">cleanAdt</span>, <span class="st">"decontPro"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">decontaminatedAdt</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SingleCellExperiment/man/altExps.html" class="external-link">altExp</a></span><span class="op">(</span><span class="va">es</span>, <span class="st">"ADT"</span>, subsetName <span class="op">=</span> <span class="st">"clean"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">cleanAdt</span></span>
@@ -634,7 +651,7 @@ the new matrix.</p>
 <span><span class="co"># size of the object after, and of the new matrix</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/object.size.html" class="external-link">object.size</a></span><span class="op">(</span><span class="va">es</span><span class="op">)</span>, units <span class="op">=</span> <span class="st">"MB"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "3676.6 Mb"</span></span></code></pre>
-<div class="sourceCode" id="cb65"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb67"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/object.size.html" class="external-link">object.size</a></span><span class="op">(</span><span class="va">decontaminatedAdt</span><span class="op">)</span>, units <span class="op">=</span> <span class="st">"MB"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "1.2 Mb"</span></span></code></pre>
 <p><strong>Normalisation.</strong> Antibody counts are commonly
@@ -642,7 +659,7 @@ normalised with the centred log ratio (CLR): log-transform each count,
 then subtract the mean of the cell’s log counts, which takes out
 differences in each cell’s total. We store it as a second assay,
 <code>clr</code>, of the same <code>ADT</code>.</p>
-<div class="sourceCode" id="cb67"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># log counts, minus each cell's mean log count</span></span>
 <span><span class="va">logAdt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log1p</a></span><span class="op">(</span><span class="va">decontaminatedAdt</span><span class="op">)</span></span>
 <span><span class="va">cellMeans</span> <span class="op">&lt;-</span> <span class="fu">colMeans</span><span class="op">(</span><span class="va">logAdt</span><span class="op">)</span></span>
@@ -664,7 +681,7 @@ differences in each cell’s total. We store it as a second assay,
 independent check: T cells should carry CD3, CD4+ T cells CD4 and CD8+ T
 cells CD8a. <code><a href="../reference/getSubsetExperiment.html">getSubsetExperiment()</a></code> returns the clean cells
 with their <code>ADT</code>, including the two new assays.</p>
-<div class="sourceCode" id="cb69"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># the clean cells, with their ADT</span></span>
@@ -683,7 +700,7 @@ with their <code>ADT</code>, including the two new assays.</p>
 <span><span class="va">slantedLabels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>axis.text.x <span class="op">=</span> <span class="va">slantedText</span><span class="op">)</span></span>
 <span><span class="va">proteinPlot</span> <span class="op">+</span> <span class="va">slantedLabels</span></span></code></pre></div>
 <p><img src="pbmc-workflow_files/figure-html/plot-protein-1.png" class="r-plt" alt="CLR of CD3, CD4 and CD8a by cell type" width="672"></p>
-<div class="sourceCode" id="cb70"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># median CD3 protein in each cell type</span></span>
 <span><span class="va">cd3</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">cleanProtein</span>, <span class="st">"clr"</span><span class="op">)</span><span class="op">[</span><span class="st">"CD3"</span>, <span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">cd3</span>, <span class="va">cleanProtein</span><span class="op">$</span><span class="va">label</span>, <span class="va">median</span><span class="op">)</span></span></code></pre></div>
@@ -705,7 +722,7 @@ example by clustering on RNA and protein together.</p>
 <p><em>Experiment style.</em> T cells are the largest group. We make
 them a subset of <code>clean</code>, then repeat the analysis on them
 alone.</p>
-<div class="sourceCode" id="cb72"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the clean cells labelled as T cells</span></span>
 <span><span class="va">tcellLabels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD4+ T cells"</span>, <span class="st">"CD8+ T cells"</span>, <span class="st">"T cells"</span><span class="op">)</span></span>
 <span><span class="va">isTcell</span> <span class="op">&lt;-</span> <span class="va">predictions</span><span class="op">$</span><span class="va">labels</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">tcellLabels</span></span>
@@ -715,39 +732,58 @@ alone.</p>
 <span><span class="fu"><a href="../reference/subsetDim.html">subsetDim</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 33538  1753</span></span></code></pre>
 <p>The new subset already sees the assays of <code>clean</code>, and
-those <code>clean</code> sees in turn, linked rather than copied:</p>
-<div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
+those <code>clean</code> sees in turn, linked rather than copied. The
+same goes for the colData columns, such as <code>label</code> from
+<code>clean</code> and <code>mito_percent</code> from
+<code>filtered</code>:</p>
+<div class="sourceCode" id="cb76"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/subsetAssayNames.html">subsetAssayNames</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "counts"         "decontaminated" "lognormalized"</span></span></code></pre>
+<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">colData</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##  [1] "Sample"                              "Barcode"                            </span></span>
+<span><span class="co">##  [3] "dropletUtils_emptyDrops_total"       "dropletUtils_emptyDrops_logprob"    </span></span>
+<span><span class="co">##  [5] "dropletUtils_emptyDrops_pvalue"      "dropletUtils_emptyDrops_limited"    </span></span>
+<span><span class="co">##  [7] "dropletUtils_emptyDrops_fdr"         "dropletUtils_BarcodeRank_Knee"      </span></span>
+<span><span class="co">##  [9] "dropletUtils_BarcodeRank_Inflection" "sum"                                </span></span>
+<span><span class="co">## [11] "detected"                            "percent.top_50"                     </span></span>
+<span><span class="co">## [13] "percent.top_100"                     "percent.top_200"                    </span></span>
+<span><span class="co">## [15] "percent.top_500"                     "mito_sum"                           </span></span>
+<span><span class="co">## [17] "mito_detected"                       "mito_percent"                       </span></span>
+<span><span class="co">## [19] "total"                               "scDblFinder_sample"                 </span></span>
+<span><span class="co">## [21] "scDblFinder_doublet_call"            "scDblFinder_doublet_score"          </span></span>
+<span><span class="co">## [23] "scDblFinder_weighted"                "scDblFinder_cxds_score"             </span></span>
+<span><span class="co">## [25] "contamination"                       "cluster"                            </span></span>
+<span><span class="co">## [27] "label"</span></span></code></pre>
 <p>A cell’s log-normalised values depend on its own counts and size
 factor, so the T cells reuse <code>lognormalized</code> from
 <code>clean</code>, as subclustering usually does. The variable genes
 and their z-scores depend on which cells are included, so we compute
 them again on the T cells.</p>
-<div class="sourceCode" id="cb76"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb80"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the T cells as a SingleCellExperiment, with the linked assays</span></span>
 <span><span class="va">tcells</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/getSubsetExperiment.html">getSubsetExperiment</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assayNames</a></span><span class="op">(</span><span class="va">tcells</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "decontaminated" "counts"         "lognormalized"</span></span></code></pre>
-<div class="sourceCode" id="cb78"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># their ADT, with the counts, decontPro and clr of clean</span></span>
 <span><span class="va">tcellAdtSeen</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/SingleCellExperiment/man/altExps.html" class="external-link">altExp</a></span><span class="op">(</span><span class="va">tcells</span>, <span class="st">"ADT"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assayNames</a></span><span class="op">(</span><span class="va">tcellAdtSeen</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "counts"    "decontPro" "clr"</span></span></code></pre>
-<div class="sourceCode" id="cb80"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb84"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the 2,000 genes that vary most among T cells</span></span>
 <span><span class="va">tcellLognormalized</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">tcells</span>, <span class="st">"lognormalized"</span><span class="op">)</span></span>
 <span><span class="va">tcellVariances</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/scrapper/man/modelGeneVariances.html" class="external-link">modelGeneVariances</a></span><span class="op">(</span><span class="va">tcellLognormalized</span><span class="op">)</span></span>
 <span><span class="va">tcellResiduals</span> <span class="op">&lt;-</span> <span class="va">tcellVariances</span><span class="op">$</span><span class="va">statistics</span><span class="op">$</span><span class="va">residuals</span></span>
 <span><span class="va">tcellVariableGenes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/scrapper/man/chooseHighlyVariableGenes.html" class="external-link">chooseHighlyVariableGenes</a></span><span class="op">(</span><span class="va">tcellResiduals</span>, top <span class="op">=</span> <span class="fl">2000</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb81"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb85"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># z-scores of the T cells' variable genes, across the T cells only</span></span>
 <span><span class="va">tcellVariableLognormalized</span> <span class="op">&lt;-</span> <span class="va">tcellLognormalized</span><span class="op">[</span><span class="va">tcellVariableGenes</span>, <span class="op">]</span></span>
 <span><span class="va">tcellDense</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">tcellVariableLognormalized</span><span class="op">)</span></span>
 <span><span class="va">tcellGenesByColumn</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">tcellDense</span><span class="op">)</span></span>
 <span><span class="va">tcellScaledByColumn</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/BiocGenerics/man/scale.html" class="external-link">scale</a></span><span class="op">(</span><span class="va">tcellGenesByColumn</span><span class="op">)</span></span>
 <span><span class="va">tcellScaled</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">tcellScaledByColumn</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb82"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb86"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># principal components, stored with one row per cell</span></span>
 <span><span class="va">tcellPca</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/scrapper/man/runPca.html" class="external-link">runPca</a></span><span class="op">(</span><span class="va">tcellScaled</span><span class="op">)</span></span>
 <span><span class="va">tcellPcs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">tcellPca</span><span class="op">$</span><span class="va">components</span><span class="op">)</span></span>
@@ -761,7 +797,7 @@ them again on the T cells.</p>
 <span><span class="co"># a UMAP embedding of the T cells</span></span>
 <span><span class="va">tcellUmap</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/scrapper/man/runUmap.html" class="external-link">runUmap</a></span><span class="op">(</span><span class="va">tcellPca</span><span class="op">$</span><span class="va">components</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SingleCellExperiment/man/reducedDims.html" class="external-link">reducedDim</a></span><span class="op">(</span><span class="va">tcells</span>, <span class="st">"embedding.umap"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">tcellUmap</span></span></code></pre></div>
-<div class="sourceCode" id="cb83"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb87"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the T-cell part of the reference, so every cell gets a T-cell subtype</span></span>
 <span><span class="va">isTcellReference</span> <span class="op">&lt;-</span> <span class="va">monaco</span><span class="op">$</span><span class="va">label.main</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">tcellLabels</span></span>
 <span><span class="va">tcellReference</span> <span class="op">&lt;-</span> <span class="va">monaco</span><span class="op">[</span>, <span class="va">isTcellReference</span><span class="op">]</span></span>
@@ -789,15 +825,20 @@ them again on the T cells.</p>
 <span><span class="co">##                Vd2 gd T cells </span></span>
 <span><span class="co">##                           188</span></span></code></pre>
 <p><code><a href="../reference/setSubsetExperiment.html">setSubsetExperiment()</a></code> stores the reduced dimensions and
-colData columns we added in the <code>tcells</code> subset. The assays
-and the <code>ADT</code> are unchanged, so they stay linked and nothing
-is copied.</p>
-<div class="sourceCode" id="cb85"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># store the T-cell results</span></span>
-<span><span class="va">es</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setSubsetExperiment.html">setSubsetExperiment</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span>, value <span class="op">=</span> <span class="va">tcells</span><span class="op">)</span></span></code></pre></div>
+colData columns we added in the <code>tcells</code> subset. The assays,
+the <code>ADT</code> and the other colData columns are unchanged, so
+they stay linked and nothing is copied. The T cells already see a
+<code>cluster</code> column, the clusters of <code>clean</code>. With
+<code>unlink = "cluster"</code> they store their own instead, and those
+of <code>clean</code> don’t change; without it, this would be an
+error.</p>
+<div class="sourceCode" id="cb89"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># store the T-cell results, with the T cells' own clusters</span></span>
+<span><span class="va">es</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setSubsetExperiment.html">setSubsetExperiment</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span>, value <span class="op">=</span> <span class="va">tcells</span>,</span>
+<span>                          unlink <span class="op">=</span> <span class="st">"cluster"</span><span class="op">)</span></span></code></pre></div>
 <p>As for the clean cells, the T cells’ variable genes become a subset
 of rows, <code>tcells.variable</code>, which stores their z-scores.</p>
-<div class="sourceCode" id="cb86"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb90"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the T cells' variable genes, and their z-scores</span></span>
 <span><span class="va">es</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/createSubset.html">createSubset</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"tcells.variable"</span>,</span>
 <span>                   rows <span class="op">=</span> <span class="va">tcellVariableGenes</span>,</span>
@@ -808,7 +849,7 @@ of rows, <code>tcells.variable</code>, which stores their z-scores.</p>
 <p><code>clean.variable</code> and <code>tcells.variable</code> each
 store their own <code>scaled</code>: an assay stored in one subset
 doesn’t clash with one of the same name in another.</p>
-<div class="sourceCode" id="cb87"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb91"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the T cells, coloured by subtype</span></span>
 <span><span class="va">tcellCells</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/getSubsetExperiment.html">getSubsetExperiment</a></span><span class="op">(</span><span class="va">es</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/scater/man/plotReducedDim.html" class="external-link">plotReducedDim</a></span><span class="op">(</span><span class="va">tcellCells</span>, dimred <span class="op">=</span> <span class="st">"embedding.umap"</span>, colour_by <span class="op">=</span> <span class="st">"subtype"</span><span class="op">)</span></span></code></pre></div>
@@ -822,7 +863,7 @@ signal to the cell types it is given. The T cells now have clusters of
 their own, finer than the clean cells’ clusters, so we run it again on
 the T cells alone, with those clusters and the same ambient
 droplets.</p>
-<div class="sourceCode" id="cb88"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb92"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the T cells' antibody counts, and their clusters numbered from 1</span></span>
 <span><span class="va">tcellAdt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/SingleCellExperiment/man/altExps.html" class="external-link">altExp</a></span><span class="op">(</span><span class="va">es</span>, <span class="st">"ADT"</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span><span class="op">)</span></span>
 <span><span class="va">tcellAdtCounts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/BiocGenerics/man/dge.html" class="external-link">counts</a></span><span class="op">(</span><span class="va">tcellAdt</span><span class="op">)</span></span>
@@ -848,7 +889,7 @@ droplets.</p>
 from <code>clean</code>. Storing values of their own under the same
 names would break that link without saying so, so it is an error, which
 names the linked assays:</p>
-<div class="sourceCode" id="cb89"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb93"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># store the T cells' own decontPro and clr</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SingleCellExperiment/man/altExps.html" class="external-link">altExp</a></span><span class="op">(</span><span class="va">es</span>, <span class="st">"ADT"</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">tcellAdt</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `.checkUnlinked()`:</span></span></span>
@@ -860,7 +901,7 @@ such as “Subset ‘tcells’ now stores its own ‘ADT/decontPro’, unlinked
 from altExp ‘ADT’ of subset ‘clean’.” Subsets made from the T cells will
 use these; <code>clean</code>’s are unchanged, and <code>counts</code>
 stays linked to the main object.</p>
-<div class="sourceCode" id="cb91"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb95"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># store them, unlinked from clean's</span></span>
 <span><span class="va">tcellUnlink</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ADT/decontPro"</span>, <span class="st">"ADT/clr"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/SingleCellExperiment/man/altExps.html" class="external-link">altExp</a></span><span class="op">(</span><span class="va">es</span>, <span class="st">"ADT"</span>, subsetName <span class="op">=</span> <span class="st">"tcells"</span>, unlink <span class="op">=</span> <span class="va">tcellUnlink</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">tcellAdt</span></span></code></pre></div>
@@ -874,7 +915,7 @@ sees. <code>AltExperiments</code> doesn’t say whether a subset stores
 any assays of an altExp: <code>clean</code> and <code>tcells</code>
 store their own <code>decontPro</code> and <code>clr</code>, the others
 none.</p>
-<div class="sourceCode" id="cb92"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb96"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/subsetSummary.html">subsetSummary</a></span><span class="op">(</span><span class="va">es</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Main assay(s):</span></span>
 <span><span class="co">##  counts </span></span>
@@ -913,17 +954,18 @@ positions, and only what was computed for them:
 <code>decontPro</code> and <code>clr</code>; and the colData, rowData
 and reduced dimensions added along the way. A linked assay, such as the
 T cells’ <code>lognormalized</code> or their antibody
-<code>counts</code>, is only built when it is read.</p>
-<div class="sourceCode" id="cb95"><pre class="downlit sourceCode r">
+<code>counts</code>, or a linked column, such as their
+<code>label</code>, is only built when it is read.</p>
+<div class="sourceCode" id="cb99"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the whole object</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/object.size.html" class="external-link">object.size</a></span><span class="op">(</span><span class="va">es</span><span class="op">)</span>, units <span class="op">=</span> <span class="st">"MB"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "3710.1 Mb"</span></span></code></pre>
-<div class="sourceCode" id="cb97"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb101"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the RNA counts of all barcodes, stored once</span></span>
 <span><span class="va">allCounts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">es</span>, <span class="st">"counts"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/object.size.html" class="external-link">object.size</a></span><span class="op">(</span><span class="va">allCounts</span><span class="op">)</span>, units <span class="op">=</span> <span class="st">"MB"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "761.9 Mb"</span></span></code></pre>
-<div class="sourceCode" id="cb99"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb103"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># the same counts without the barcode names</span></span>
 <span><span class="va">unnamedCounts</span> <span class="op">&lt;-</span> <span class="va">allCounts</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/dimnames.html" class="external-link">dimnames</a></span><span class="op">(</span><span class="va">unnamedCounts</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="cn">NULL</span></span>
@@ -1035,7 +1077,7 @@ e.g. <code>"filtered/decontaminated"</code>
 <div class="section level2">
 <h2 id="session-information">Session information<a class="anchor" aria-label="anchor" href="#session-information"></a>
 </h2>
-<div class="sourceCode" id="cb101"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb105"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## R Under development (unstable) (2026-12-28 r91183)</span></span>
 <span><span class="co">## Platform: x86_64-pc-linux-gnu</span></span>
@@ -1067,7 +1109,7 @@ e.g. <code>"filtered/decontaminated"</code>
 <span><span class="co">##  [7] singleCellTK_2.25.4             DelayedArray_0.41.0            </span></span>
 <span><span class="co">##  [9] SparseArray_1.15.0              S4Arrays_1.15.6                </span></span>
 <span><span class="co">## [11] abind_1.4-8                     Matrix_1.7-8                   </span></span>
-<span><span class="co">## [13] ExperimentSubset_1.25.8         TreeSummarizedExperiment_2.23.0</span></span>
+<span><span class="co">## [13] ExperimentSubset_1.25.9         TreeSummarizedExperiment_2.23.0</span></span>
 <span><span class="co">## [15] Biostrings_2.83.1               XVector_0.55.0                 </span></span>
 <span><span class="co">## [17] SpatialExperiment_1.25.0        scuttle_1.25.0                 </span></span>
 <span><span class="co">## [19] DropletUtils_1.35.0             SingleCellExperiment_1.37.1    </span></span>

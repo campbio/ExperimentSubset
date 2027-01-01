@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.8</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,22 @@
       <small>Source: <a href="https://github.com/campbio/ExperimentSubset/blob/devel/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.25.9" id="experimentsubset-1259-2026-12-31">ExperimentSubset 1.25.9 (2026-12-31)<a class="anchor" aria-label="anchor" href="#experimentsubset-1259-2026-12-31"></a></h2>
+<ul><li>The colData and rowData of a subset are now linked to its parents, as its assays are (<a href="https://github.com/campbio/ExperimentSubset/issues/50" class="external-link">#50</a>, ADR 0010). A subset sees the main object’s columns, then those of each subset it was made from, then its own, without storing them again: a column added to subset <code>clean</code> is seen in a subset <code>tcells</code> made from it, and a change to it too. A column hides those of the same name from further up. The rowData of a subset made with <code>createSubset(altExp =)</code> links to the altExp’s. This changes behavior in four ways:
+<ul><li>
+<strong><code>colData(x, subsetName = "s")</code>, <code><a href="../reference/subsetColData.html">subsetColData()</a></code>, <code>rowData(x, subsetName = "s")</code> and <code><a href="../reference/subsetRowData.html">subsetRowData()</a></code> return the linked columns by default.</strong> Before, they returned only the subset’s own. Code that counts columns, or takes them by position, needs <code>parentColData = FALSE</code> or <code>parentRowData = FALSE</code>, which give only the subset’s own. With <code>TRUE</code>, now the default, they include the columns of every parent rather than only the main object’s, and so does <code><a href="../reference/getSubsetExperiment.html">getSubsetExperiment()</a></code>. Any other value of these arguments, and of <code>parentData</code>, is an error. Before, <code>NULL</code> meant <code>FALSE</code>
+</li>
+<li>
+<strong>Storing other values under the name of a linked column needs <code>unlink</code></strong>, as for a linked assay: “‘cluster’ in subset ‘tcells’ is linked to the colData of subset ‘clean’. Set unlink = TRUE or unlink =”cluster” to store a separate ‘cluster’ computed on the cells of ‘tcells’.” Before, the setters stored it, and <code><a href="../reference/setSubsetExperiment.html">setSubsetExperiment()</a></code>, or a setter given data read with the main object’s columns, dropped the new values. <code>colData&lt;-</code> and <code>rowData&lt;-</code> with <code>subsetName</code>, <code>subsetColData&lt;-</code> and <code>subsetRowData&lt;-</code> have a new <code>unlink</code> argument, and that of <code><a href="../reference/setSubsetExperiment.html">setSubsetExperiment()</a></code> now covers columns as well as assays. So a tool that is run again on a subset, such as decontX, needs <code>unlink</code> for the columns it overwrites, such as <code>decontX_contamination</code>. Linked columns that are unchanged aren’t stored, and there is no longer a message about them, or about columns that hide others when they are read</li>
+<li>
+<strong><code>removeSubset(dependents = "keep")</code> stores in each kept subset the columns it saw from the removed one</strong>, with a message such as “Subset ‘tcells’ now stores its own colData column ‘cluster’.”</li>
+<li>The <code>sample_id</code> of a subset of a <code>SpatialExperiment</code> is always the main object’s current one, also with <code>parentColData = FALSE</code>, which gave the subset’s stored copy before. Changing it in a subset is an error. Before, it was dropped, or stored only in the subset’s copy</li>
+</ul>
+Objects saved before this work as they are: a column that a subset stored, such as a copy of the main object’s, stays the subset’s own and hides the linked one. Set it to <code>NULL</code> to link it again</li>
+<li>
+<code><a href="../reference/setSubsetExperiment.html">setSubsetExperiment()</a></code> no longer drops changes to assays, or altExp assays, that are a <code>DelayedMatrix</code> (such as an <code>HDF5Matrix</code>) or a <code>SparseArray</code> matrix. The check for changes to a linked assay took any two such matrices as equal, so the subset silently kept its old values. They now need <code>unlink</code>, as changes to other assays do. Objects with ordinary or <code>dgCMatrix</code> assays weren’t affected (<a href="https://github.com/campbio/ExperimentSubset/issues/50" class="external-link">#50</a>)</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.25.8" id="experimentsubset-1258-2026-12-29">ExperimentSubset 1.25.8 (2026-12-29)<a class="anchor" aria-label="anchor" href="#experimentsubset-1258-2026-12-29"></a></h2>
 <ul><li>

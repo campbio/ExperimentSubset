@@ -270,12 +270,12 @@ subset sees (its own and the linked ones), its colData, rowData,
 reducedDims and metadata. Any tool written for that class can then be
 run on it. `setSubsetExperiment` stores the result back in the subset:
 what the object holds replaces the subset’s own data, while linked
-assays that are unchanged are not copied. A linked assay that the tool
-changed is an error unless `unlink` allows it: `unlink = TRUE` stores
-every changed linked assay as the subset’s own, and
-`unlink = "decontXcounts"` only that one, so a change to `counts` made
-by mistake still stops with an error. A message names each assay that is
-unlinked.
+assays, and linked colData and rowData columns, that are unchanged are
+not copied. One that the tool changed is an error unless `unlink` allows
+it: `unlink = TRUE` stores every changed linked assay and column as the
+subset’s own, and `unlink = "decontXcounts"` only that one, so a change
+to `counts` made by mistake still stops with an error. A message names
+each one that is unlinked.
 
 \
 `#take 'subset1' out as a SingleCellExperiment`\
@@ -367,12 +367,17 @@ and their short descriptions are given below:
 
 #### subsetColData & subsetRowData
 
-Both `subsetColData` and `subsetRowData` getter methods take in an
-additional logical parameter `parentColData` or `parentRowData` that
-specifies if the returned ‘colData’ or ‘rowData’ should include the
-‘colData’ and ‘rowData’ from the parent object as well. By default,
-`parentColData` and `parentRowData` parameters are set to `FALSE`. Same
-applies to the usage of inherited `rowData` and `colData` methods.
+A subset sees the colData and rowData columns of the main object, and of
+any subset it was made from, as well as its own. Like linked assays,
+these linked columns are looked up when they are read, and are not
+copied. To get only the columns a subset stores itself, set
+`parentColData = FALSE` in `subsetColData`, or `parentRowData = FALSE`
+in `subsetRowData`. The `colData` and `rowData` methods work in the same
+way.
+
+Storing other values under the name of a linked column is an error,
+unless `unlink = TRUE`, or `unlink =` that name, says that the subset
+should store its own. The parent’s column doesn’t change.
 
 \
 `#number of columns in 'subset1'`\
@@ -388,7 +393,20 @@ applies to the usage of inherited `rowData` and `colData` methods.
 [`subsetColData`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetColData.md)`(``es``, subsetName ``=`` ``"subset1"``)``$``subsetSampleID2`` ``<-`\
 `  `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``subset1Columns``)`\
 \
-`#get colData from 'subset1' without parent colData`\
+`#get colData from 'subset1', with the linked columns of the main object`\
+[`subsetColData`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetColData.md)`(``es``, subsetName ``=`` ``"subset1"``)`
+
+    ## DataFrame with 5 rows and 4 columns
+    ##    sampleID       group subsetSampleID1 subsetSampleID2
+    ##   <integer> <character>       <integer>       <integer>
+    ## 1         1           a               1               1
+    ## 2         2           a               2               2
+    ## 3         3           b               3               3
+    ## 4         4           b               4               4
+    ## 5         5           b               5               5
+
+\
+`#get only the columns that 'subset1' stores itself`\
 [`subsetColData`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetColData.md)`(``es``, subsetName ``=`` ``"subset1"``, parentColData ``=`` ``FALSE``)`
 
     ## DataFrame with 5 rows and 3 columns
@@ -401,8 +419,9 @@ applies to the usage of inherited `rowData` and `colData` methods.
     ## 5           b               5               5
 
 \
-`#get colData from 'subset1' with parent colData`\
-[`subsetColData`](https://campbio.github.io/ExperimentSubset/dev/reference/subsetColData.md)`(``es``, subsetName ``=`` ``"subset1"``, parentColData ``=`` ``TRUE``)`
+`` #the same works with the `colData` method (and with `rowData` and the ``\
+`` #`parentRowData` parameter for row data) ``\
+[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, subsetName ``=`` ``"subset1"``)`
 
     ## DataFrame with 5 rows and 4 columns
     ##    sampleID       group subsetSampleID1 subsetSampleID2
@@ -414,9 +433,7 @@ applies to the usage of inherited `rowData` and `colData` methods.
     ## 5         5           b               5               5
 
 \
-`` #the same works with the `colData` method (and with `rowData` and the ``\
-`` #`parentRowData` parameter for row data) ``\
-[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, subsetName ``=`` ``"subset1"``, parentColData ``=`` ``FALSE``)`` ``#without parent data`
+[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, subsetName ``=`` ``"subset1"``, parentColData ``=`` ``FALSE``)`
 
     ## DataFrame with 5 rows and 3 columns
     ##         group subsetSampleID1 subsetSampleID2
@@ -428,16 +445,12 @@ applies to the usage of inherited `rowData` and `colData` methods.
     ## 5           b               5               5
 
 \
-[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, subsetName ``=`` ``"subset1"``, parentColData ``=`` ``TRUE``)`` ``#with parent data`
+`#store other values for a linked column in 'subset1' only`\
+[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, subsetName ``=`` ``"subset1"``, unlink ``=`` ``"sampleID"``)``$``sampleID`` ``<-`\
+`  ``100`` ``+`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``subset1Columns``)`\
+[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``es``, subsetName ``=`` ``"subset1"``)``$``sampleID`
 
-    ## DataFrame with 5 rows and 4 columns
-    ##    sampleID       group subsetSampleID1 subsetSampleID2
-    ##   <integer> <character>       <integer>       <integer>
-    ## 1         1           a               1               1
-    ## 2         2           a               2               2
-    ## 3         3           b               3               3
-    ## 4         4           b               4               4
-    ## 5         5           b               5               5
+    ## [1] 101 102 103 104 105
 
 ### Overridden methods for `ExperimentSubset` class
 
@@ -913,7 +926,7 @@ and `metadata`.
     ## [8] base     
     ## 
     ## other attached packages:
-    ##  [1] ExperimentSubset_1.25.8         TreeSummarizedExperiment_2.23.0
+    ##  [1] ExperimentSubset_1.25.9         TreeSummarizedExperiment_2.23.0
     ##  [3] Biostrings_2.83.1               XVector_0.55.0                 
     ##  [5] SpatialExperiment_1.25.0        SingleCellExperiment_1.37.1    
     ##  [7] SummarizedExperiment_1.45.1     Biobase_2.75.1                 
