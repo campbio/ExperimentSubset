@@ -72,8 +72,8 @@ or deploy the site locally. Add new exports to `_pkgdown.yml` and run
   and `colIndices` (indices into the parent), `parentAssay` (the name of
   the assay or subset it was made from, so subsets can chain),
   `internalAssay` (a SummarizedExperiment-like object holding the
-  subset's own assays and metadata), `altExpName` (ADR 0007) and
-  `ownsParent` (ADR 0008).
+  subset's own assays and metadata), `altExpName` (ADR 0007),
+  `ownsParent` (ADR 0008) and `ownsRows` (ADR 0011).
 - `altExpName` is set only on a subset made with
   `createSubset(altExp =)`: its rows, and those of subsets made from it,
   index that altExp's features, not the main object's, while columns
@@ -93,6 +93,15 @@ or deploy the site locally. Add new exports to `_pkgdown.yml` and run
   Code that walks parents reads it with `.ownsParent(x, name)`, never by
   matching assay names; only that accessor derives it from names, for
   objects saved before the slot (`NA`, from `.ownsParentSlot()`).
+- `ownsRows` is `TRUE` on a subset made with `createSubset(altExp =)`
+  whose altExp is gone: its rows are then those of its own stored object,
+  which has all it saw of the altExp, and `rowIndices` are `1:n` (ADR
+  0011). Only `.takeRows()` sets it, and nothing unsets it. An altExp named
+  by `altExpName` may exist again and isn't the subset's, so never look one
+  up from that name alone: go through `.rowRoot()`, whose `own` says so, and
+  the helpers that take its result (`.rootObject()`, `.rootHolders()`, ...).
+  Code that carries subsets along with an altExp skips those that own their
+  rows, as `.carryRowRoots()` does.
 - A subset's own parent data is resolved before any name (ADR 0009). A
   subset for which `.ownsMainParent()` is `TRUE` was made from a main (or
   altExp) assay that is gone, even if a subset has that name, so names

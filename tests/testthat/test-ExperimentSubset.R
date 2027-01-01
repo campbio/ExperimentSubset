@@ -5073,17 +5073,11 @@ test_that("Removing an altExp drops the subsets made from it (#92)", {
   es <- createSubset(es, "clean.antibodies", rows = 1:3,
                      parentAssay = "clean", altExp = "ADT")
   removed <- es
-  # stops by default, and can't keep them yet (#122, #127)
+  # stops by default (#122), and offers to keep them (#127)
   expect_error(
     altExp(removed, "ADT") <- NULL,
     paste0("altExp 'ADT' is the parent of subsets 'adt' and ",
-           "'clean.antibodies'. Use dependents = \"remove\" to remove them ",
-           "and the subsets made from them."), fixed = TRUE
-  )
-  expect_error(
-    altExp(removed, "ADT", dependents = "keep") <- NULL,
-    paste0("dependents = \"keep\" isn't supported yet when an altExp is ",
-           "removed (#127). Use dependents = \"remove\"."), fixed = TRUE
+           "'clean.antibodies'.", dependentsHint(2)), fixed = TRUE
   )
   expect_identical(removed, es)
   expect_warning(
@@ -5976,18 +5970,18 @@ test_that("removeSubset(dependents = \"keep\") keeps what a child saw (#122)", {
   expect_equal(subsetParent(kept, "clean.antibodies"), list("ADT/clr"))
   expect_equal(subsetColnames(kept, "clean.antibodies"),
                subsetColnames(es, "clean.antibodies"))
-  # not when clean's ADT has other rows than the main one
+  # also when clean's ADT has other rows than the main one (#127)
   cleanAdt <- altExp(es, "ADT", subsetName = "clean")[c("CD3", "CD8"), ]
   suppressMessages(
     altExp(es, "ADT", subsetName = "clean", unlink = TRUE) <- cleanAdt
   )
-  expect_error(
-    removeSubset(es, "clean", dependents = "keep"),
-    paste0("Subset 'clean.antibodies' can't be kept: altExp 'ADT' of ",
-           "subset 'clean' has other rows than that of its parent. Use ",
-           "dependents = \"remove\"."),
-    fixed = TRUE
+  said <- capture_messages(
+    kept <- removeSubset(es, "clean", dependents = "keep")
   )
+  expect_equal(said, paste0("Subset 'clean.antibodies' now stores its own ",
+                            c("assays 'counts' and 'clr'",
+                              "rowData column 'isotype'"), ".\n"))
+  expect_equal(subsetViews(kept), subsetViews(es, "clean.antibodies"))
 
   # a subset made from the ADT a child saw from a removed subset that
   # stores a whole ADT keeps its features
@@ -8883,4 +8877,576 @@ test_that("Delayed matrices are compared block by block (#50)", {
   cube <- array(1:24, c(2, 3, 4))
   expect_true(.sameBlocks(cube, cube * 1))
   expect_false(.sameBlocks(cube, cube + 1))
+})
+
+# Subsets kept when their altExp goes, which own their rows (#127) ----------
+
+# What the subsets of es in names see: assays, in order, names, rowData,
+# colData and getSubsetExperiment()
+seenBy <- function(es, names) {
+  seen <- lapply(names, function(name) {
+    assayNames <- subsetAssayNames(es, name)
+    list(dim = subsetDim(es, name),
+         rows = subsetRownames(es, name),
+         cols = subsetColnames(es, name),
+         assayNames = assayNames,
+         assays = lapply(assayNames, function(assayName) {
+           getSubsetAssay(es, name, assayName)
+         }),
+         rowData = rowData(es, subsetName = name),
+         colData = colData(es, subsetName = name),
+         experiment = getSubsetExperiment(es, name))
+  })
+  names(seen) <- names
+  seen
+}
+
+# Which of the subsets of es own their rows
+ownRows <- function(es) {
+  subsets <- as.list(ExperimentSubset:::.subsets(es))
+  owns <- vapply(subsets, function(subset) {
+    methods::slot(subset, "ownsRows")
+  }, logical(1))
+  subsetNames(es)[owns]
+}
+
+# es without the altExp called name, its subsets kept, with the messages
+# and warnings left out
+withoutAltExp <- function(es, name = "ADT") {
+  suppressWarnings(suppressMessages(
+    altExp(es, name, dependents = "keep") <- NULL
+  ))
+  es
+}
+
+# makeAdtEs() with "antibodies", made from the view of ADT of "clean";
+# "tcell", made from "antibodies"; "adt2", made from the main ADT; and
+# "igg", made from "adt2". Rows and columns are out of order, so wrong
+# positions give wrong values
+makeKeepEs <- function(...) {
+  es <- makeAdtEs(...)
+  es$cluster <- 1:20
+  colData(es, subsetName = "clean")$type <- letters[1:12]
+  es <- createSubset(es, "antibodies", rows = c(3, 1, 2),
+                     parentAssay = "clean/clr", altExp = "ADT")
+  es <- createSubset(es, "tcell", rows = c(3, 1), cols = c(5, 2, 9),
+                     parentAssay = "antibodies")
+  es <- createSubset(es, "adt2", rows = c(4, 2), cols = c(8, 1, 15),
+                     altExp = "ADT")
+  createSubset(es, "igg", rows = c(2, 1), cols = 3:2, parentAssay = "adt2")
+}
+fromAdt <- c("antibodies", "tcell", "adt2", "igg")
+
+test_that("Removing an altExp can keep the subsets made from it (#127)", {
+  es <- makeKeepEs()
+  before <- seenBy(es, fromAdt)
+  removers <- list(
+    altExp = function(es) {
+      altExp(es, "ADT", dependents = "keep") <- NULL
+      es
+    },
+    altExps = function(es) {
+      altExps(es, dependents = "keep") <- list()
+      es
+    }
+  )
+  for (name in names(removers)) {
+    said <- capture_messages(warned <- capture_warnings(
+      kept <- removers[[name]](es)
+    ))
+    expect_equal(said, c(
+      "Subset 'adt2' now stores its own assay 'counts'.\n",
+      "Subset 'adt2' now stores its own rowData column 'isotype'.\n",
+      "Subset 'antibodies' now stores its own assays 'counts' and 'clr'.\n",
+      "Subset 'antibodies' now stores its own rowData column 'isotype'.\n"
+    ), info = name)
+    # clean wasn't made from ADT, so what it added to ADT is dropped
+    expect_length(warned, 1)
+    expect_match(warned, "'clean'", fixed = TRUE)
+    expect_equal(altExpNames(kept), character(0), info = name)
+    expect_equal(altExpNames(kept, subsetName = "clean"), character(0))
+    expect_equal(seenBy(kept, fromAdt), before, info = name)
+    expect_equal(ownRows(kept), c("antibodies", "adt2"), info = name)
+    for (subset in as.list(ExperimentSubset:::.subsets(kept)))
+      expect_true(validObject(subset))
+    # those below store nothing
+    expect_length(assayNames(storedObject(kept, "tcell")), 0)
+    expect_length(storedRows(kept, "tcell"), 0)
+    expect_length(assayNames(storedObject(kept, "igg")), 0)
+  }
+  expect_equal(subsetParent(kept, "tcell"),
+               list("antibodies", "clean/ADT/clr", "clean", "counts"))
+  expect_equal(subsetParent(kept, "adt2"), list("ADT/counts"))
+  expect_match(summaryLine(kept, "antibodies"),
+               "clean/ADT/clr (own copy) -> clean -> counts", fixed = TRUE)
+  expect_match(summaryLine(kept, "adt2"), "ADT/counts (own copy)",
+               fixed = TRUE)
+  expect_no_match(summaryLine(kept, "tcell"), "^[^>]*own copy")
+  # columns stay linked, to the main object's and clean's
+  kept$batch <- paste0("new", kept$batch)
+  colData(kept, subsetName = "clean")$type <- LETTERS[1:12]
+  expect_equal(colData(kept, subsetName = "antibodies")$batch,
+               kept$batch[3:14])
+  expect_equal(colData(kept, subsetName = "tcell")$type,
+               LETTERS[c(5, 2, 9)])
+})
+
+test_that("A kept subset ignores an altExp added later (#127)", {
+  es <- makeKeepEs()
+  adt <- altExp(es, "ADT")
+  kept <- withoutAltExp(es)
+  before <- seenBy(kept, fromAdt)
+  # its altExp isn't an altExp of the object, so none of these asks for
+  # dependents
+  other <- adt[c(2, 4, 1, 3), ]
+  assay(other, "counts") <- assay(other, "counts") + 1000L
+  altExp(kept, "ADT") <- other
+  expect_equal(seenBy(kept, fromAdt), before)
+  # a subset made from the new one is linked to it
+  kept <- createSubset(kept, "linked", rows = c("CD3", "CD4"),
+                       altExp = "ADT")
+  altExpNames(kept) <- "protein"
+  expect_equal(seenBy(kept, fromAdt), before)
+  expect_equal(subsetParent(kept, "linked"), list("protein/counts"))
+  expect_equal(subsetParent(kept, "adt2"), list("ADT/counts"))
+  altExp(kept, "protein") <- other["CD3", ]
+  expect_equal(subsetRownames(kept, "linked"), "CD3")
+  expect_equal(seenBy(kept, fromAdt), before)
+  altExpNames(kept) <- "ADT"
+  plain <- as(other, "SummarizedExperiment")
+  rownames(plain) <- rownames(other)
+  altExp(kept, "ADT") <- plain
+  expect_equal(seenBy(kept, fromAdt), before)
+  expect_warning(altExp(kept, "ADT", dependents = "remove") <- NULL,
+                 "Removed subset 'linked'", fixed = TRUE)
+  expect_equal(subsetNames(kept), c("clean", fromAdt))
+  expect_equal(seenBy(kept, fromAdt), before)
+})
+
+test_that("Keeping stores nothing a subset stored already (#127)", {
+  es <- makeKeepEs()
+  # assays and a column of its own, some of which hide the altExp's
+  suppressMessages({
+    es <- setSubsetAssay(es, "adt2", assay(es, "adt2") * 10L, "counts",
+                         unlink = TRUE)
+    rowData(es, subsetName = "adt2", unlink = TRUE)$isotype <- c("yes", "no")
+  })
+  es <- setSubsetAssay(es, "adt2", assay(es, "adt2") + 0.5, "shifted")
+  reducedDim(es, "PCA", subsetName = "adt2") <- matrix(1:6, 3)
+  rowData(es, subsetName = "adt2")$rank <- 2:1
+  own <- rowData(es, subsetName = "adt2", parentRowData = FALSE)
+  metadata(own) <- list(note = "mine")
+  rowData(es, subsetName = "adt2") <- own
+  es <- setSubsetAssay(es, "antibodies", assay(es, "antibodies") * 2,
+                       "scaled")
+  before <- seenBy(es, fromAdt)
+  expect_equal(metadata(before$adt2$rowData), list(note = "mine"))
+  expect_equal(before$adt2$assayNames, c("counts", "shifted"))
+  expect_equal(before$antibodies$assayNames, c("counts", "clr", "scaled"))
+  said <- capture_messages(suppressWarnings(
+    altExp(es, "ADT", dependents = "keep") <- NULL
+  ))
+  expect_equal(said, c(
+    "Subset 'antibodies' now stores its own assays 'counts' and 'clr'.\n",
+    "Subset 'antibodies' now stores its own rowData column 'isotype'.\n"
+  ))
+  expect_equal(seenBy(es, fromAdt), before)
+  expect_equal(ownRows(es), c("antibodies", "adt2"))
+  expect_match(summaryLine(es, "adt2"), "ADT/counts (own copy)",
+               fixed = TRUE)
+})
+
+test_that("A kept subset has the altExp's current row ranges (#127)", {
+  # an altExp keeps its ranges only if it is a SingleCellExperiment
+  es <- makeAdtEs(cleanClr = FALSE)
+  ranges <- GRanges("chr1", IRanges(1:4 * 10, width = 5),
+                    isotype = c(FALSE, FALSE, FALSE, TRUE))
+  names(ranges) <- rownames(altExp(es, "ADT"))
+  # none when "first" is made, and others when "second" is
+  es <- createSubset(es, "first", rows = c(3, 1), cols = 4:2, altExp = "ADT")
+  adt <- altExp(es, "ADT")
+  rowRanges(adt) <- ranges
+  altExp(es, "ADT") <- adt
+  es <- createSubset(es, "second", rows = c(4, 2), altExp = "ADT")
+  es <- createSubset(es, "below", rows = 2, parentAssay = "second")
+  rowRanges(adt) <- shift(ranges, 1000L)
+  altExp(es, "ADT") <- adt
+  rowData(es, subsetName = "second")$mine <- c("a", "b")
+  subsetRownames(es, "second") <- c("x", "y")
+  names <- c("first", "second", "below")
+  before <- seenBy(es, names)
+  expect_equal(start(rowRanges(before$second$experiment)), c(1040, 1020))
+  kept <- withoutAltExp(es)
+  expect_equal(seenBy(kept, names), before)
+  expect_equal(subsetRownames(kept, "second"), c("x", "y"))
+})
+
+test_that("An altExp that only a subset stores can go too (#127)", {
+  es <- makeAdtEs(cleanClr = FALSE)
+  # clean's own whole ADT outlives the main one
+  cleanAdt <- altExp(es, "ADT", subsetName = "clean")[c(4, 1, 2), ]
+  suppressMessages(
+    altExp(es, "ADT", subsetName = "clean", unlink = TRUE) <- cleanAdt
+  )
+  es <- createSubset(es, "antibodies", rows = c(3, 1), cols = c(7, 2),
+                     parentAssay = "clean", altExp = "ADT")
+  es <- createSubset(es, "one", rows = 2, parentAssay = "antibodies")
+  altExp(es, "ADT") <- NULL
+  before <- seenBy(es, c("antibodies", "one"))
+  messages <- c(
+    "Subset 'antibodies' now stores its own assay 'counts'.\n",
+    "Subset 'antibodies' now stores its own rowData column 'isotype'.\n"
+  )
+  kept <- es
+  expect_equal(capture_messages(
+    altExp(kept, "ADT", subsetName = "clean", dependents = "keep") <- NULL
+  ), messages)
+  expect_equal(seenBy(kept, c("antibodies", "one")), before)
+  expect_equal(ownRows(kept), "antibodies")
+  value <- getSubsetExperiment(es, "clean")
+  altExp(value, "ADT") <- NULL
+  expect_equal(capture_messages(
+    kept <- setSubsetExperiment(es, "clean", value, dependents = "keep")
+  ), messages)
+  expect_equal(seenBy(kept, c("antibodies", "one")), before)
+  expect_equal(altExpNames(kept, subsetName = "clean"), character(0))
+})
+
+test_that("removeSubset() can keep what had its altExp's rows (#127)", {
+  # clean's own whole ADT, where the main one has other rows, another
+  # class, or is gone
+  es <- makeAdtEs(cleanClr = FALSE)
+  cleanAdt <- altExp(es, "ADT", subsetName = "clean")[c(4, 1, 2), ]
+  suppressMessages(
+    altExp(es, "ADT", subsetName = "clean", unlink = TRUE) <- cleanAdt
+  )
+  colData(es, subsetName = "clean")$type <- letters[1:12]
+  es <- createSubset(es, "antibodies", rows = c(3, 1), cols = c(7, 2, 5),
+                     parentAssay = "clean", altExp = "ADT")
+  es <- createSubset(es, "one", rows = 2, cols = 3:2,
+                     parentAssay = "antibodies")
+  gone <- es
+  altExp(gone, "ADT") <- NULL
+  otherClass <- es
+  sameRows <- altExp(es, "ADT")[c(4, 1, 2), ]
+  plain <- as(sameRows, "SummarizedExperiment")
+  rownames(plain) <- rownames(sameRows)
+  altExp(otherClass, "ADT") <- plain
+  for (x in list(es, gone, otherClass)) {
+    before <- seenBy(x, c("antibodies", "one"))
+    said <- capture_messages(
+      kept <- removeSubset(x, "clean", dependents = "keep")
+    )
+    expect_equal(said, c(
+      "Subset 'antibodies' now stores its own assay 'counts'.\n",
+      "Subset 'antibodies' now stores its own rowData column 'isotype'.\n",
+      "Subset 'antibodies' now stores its own colData column 'type'.\n"
+    ))
+    expect_equal(seenBy(kept, c("antibodies", "one")), before)
+    expect_equal(ownRows(kept), "antibodies")
+    expect_equal(subsetParent(kept, "antibodies"), list("ADT/counts"))
+    expect_match(summaryLine(kept, "antibodies"), "ADT/counts (own copy)",
+                 fixed = TRUE)
+  }
+  # the main ADT with the same rows: still linked to it
+  linked <- makeKeepEs()
+  before <- seenBy(linked, fromAdt)
+  kept <- suppressMessages(removeSubset(linked, "clean", dependents = "keep"))
+  expect_equal(seenBy(kept, fromAdt), before)
+  expect_equal(ownRows(kept), character(0))
+})
+
+test_that("removeSubset() keeps subsets that own their rows (#127)", {
+  es <- withoutAltExp(makeKeepEs())
+  before <- seenBy(es, fromAdt)
+  # the parent goes: its rows stay, its columns move
+  said <- capture_messages(
+    kept <- removeSubset(es, "clean", dependents = "keep")
+  )
+  expect_equal(said, paste0("Subset 'antibodies' now stores its own colData ",
+                            "column 'type'.\n"))
+  expect_equal(seenBy(kept, fromAdt), before)
+  expect_equal(ownRows(kept), c("antibodies", "adt2"))
+  # it goes itself: the one made from it takes its place
+  said <- capture_messages(
+    kept <- removeSubset(es, "antibodies", dependents = "keep")
+  )
+  expect_equal(said, c(
+    "Subset 'tcell' now stores its own assays 'counts' and 'clr'.\n",
+    "Subset 'tcell' now stores its own rowData column 'isotype'.\n"
+  ))
+  below <- c("tcell", "adt2", "igg")
+  expect_equal(seenBy(kept, below), before[below])
+  expect_equal(ownRows(kept), c("tcell", "adt2"))
+  expect_equal(subsetParent(kept, "tcell"),
+               list("clean/ADT/clr", "clean", "counts"))
+  # an altExp of that name doesn't change it
+  altExp(kept, "ADT") <- altExp(makeAdtEs(), "ADT")[4:1, ]
+  expect_equal(seenBy(kept, below), before[below])
+})
+
+test_that("Removing a chain at once says only what the last keeps (#127)", {
+  # tcell ends up in place of both, linked to the main ADT if its rows are
+  # the same as clean's, and with its own if not
+  es <- makeKeepEs()
+  otherRows <- makeAdtEs(cleanClr = FALSE)
+  cleanAdt <- altExp(otherRows, "ADT", subsetName = "clean")[c(4, 1, 2), ]
+  suppressMessages(
+    altExp(otherRows, "ADT", subsetName = "clean", unlink = TRUE) <- cleanAdt
+  )
+  otherRows <- createSubset(otherRows, "antibodies", rows = c(3, 1),
+                            parentAssay = "clean", altExp = "ADT")
+  otherRows <- createSubset(otherRows, "tcell", rows = 2:1, cols = c(5, 2),
+                            parentAssay = "antibodies")
+  cases <- list(
+    list(x = es, owns = character(0), said = c(
+      "Subset 'tcell' now stores its own assay 'clr'.\n",
+      "Subset 'tcell' now stores its own colData column 'type'.\n"
+    )),
+    list(x = otherRows, owns = "tcell", said = c(
+      "Subset 'tcell' now stores its own assay 'counts'.\n",
+      "Subset 'tcell' now stores its own rowData column 'isotype'.\n"
+    )),
+    list(x = withoutAltExp(es), owns = c("tcell", "adt2"), said = c(
+      "Subset 'tcell' now stores its own colData column 'type'.\n",
+      "Subset 'tcell' now stores its own assays 'counts' and 'clr'.\n",
+      "Subset 'tcell' now stores its own rowData column 'isotype'.\n"
+    ))
+  )
+  for (case in cases) {
+    before <- seenBy(case$x, "tcell")
+    for (order in list(c("clean", "antibodies"), c("antibodies", "clean"))) {
+      said <- capture_messages(
+        kept <- removeSubset(case$x, order, dependents = "keep")
+      )
+      expect_setequal(said, case$said)
+      expect_length(said, length(case$said))
+      expect_equal(seenBy(kept, "tcell"), before)
+      expect_equal(ownRows(kept), case$owns)
+    }
+  }
+})
+
+test_that("Kept subsets follow changes to the object (#127)", {
+  es <- withoutAltExp(makeKeepEs())
+  before <- seenBy(es, fromAdt)
+  # genes aren't their rows, in any order
+  expect_equal(seenBy(es[c(9, 2), ], fromAdt), before)
+  # cells are cut, also out of order
+  cells <- c(15, 1, 7, 11, 4)
+  cut <- es[, cells]
+  for (name in fromAdt) {
+    old <- before[[name]]
+    remain <- intersect(old$cols, colnames(cut))
+    expect_equal(subsetColnames(cut, name), remain, info = name)
+    expect_equal(subsetRownames(cut, name), old$rows, info = name)
+    expect_equal(assay(cut, name), assay(es, name)[, remain, drop = FALSE],
+                 info = name)
+    expect_equal(rowData(cut, subsetName = name), old$rowData, info = name)
+  }
+
+  # combined with other cells, or other genes
+  cellsOf <- function(names) {
+    other <- assay(es, "counts")
+    colnames(other) <- names
+    SingleCellExperiment(list(counts = other))
+  }
+  expectKept <- function(out) {
+    for (name in fromAdt) {
+      old <- before[[name]]
+      expect_equal(subsetColnames(out, name), old$cols, info = name)
+      expect_equal(subsetRownames(out, name), old$rows, info = name)
+      expect_equal(as.matrix(assay(out, name)), assay(es, name), info = name)
+      expect_equal(rowData(out, subsetName = name)$isotype,
+                   old$rowData$isotype, info = name)
+      expect_equal(colData(out, subsetName = name)$cluster,
+                   old$colData$cluster, info = name)
+    }
+  }
+  moreCells <- ExperimentSubset(cellsOf(paste0("more", 1:20)))
+  moreCells$batch <- "c"
+  moreCells$cluster <- 21:40
+  expectKept(cbind(moreCells, es))
+  expectKept(combineCols(moreCells, es))
+  moreGenes <- cellsOf(colnames(es))
+  rownames(moreGenes) <- paste0("more", 1:10)
+  moreGenes <- ExperimentSubset(moreGenes)
+  colData(moreGenes) <- colData(es)
+  expectKept(rbind(moreGenes, es))
+  # combineRows() returns a class without altExps, which kept subsets
+  # don't need, while those linked to one go
+  expect_no_warning(stacked <- combineRows(moreGenes, es))
+  expectKept(stacked)
+  expect_s4_class(storedObject(stacked, "antibodies"), "SingleCellExperiment")
+  altExp(es, "ADT") <- altExp(makeAdtEs(), "ADT")
+  es <- createSubset(es, "linked", rows = 1:2, altExp = "ADT")
+  expect_warning(stacked <- combineRows(moreGenes, es),
+                 "Removed subset 'linked'", fixed = TRUE)
+  expectKept(stacked)
+})
+
+test_that("Kept subsets can be used as others are (#127)", {
+  es <- withoutAltExp(makeKeepEs())
+  before <- seenBy(es, fromAdt)
+  # a subset made from one
+  es <- createSubset(es, "more", rows = c("CD4", "CD8"), cols = c(3, 1),
+                     parentAssay = "antibodies/counts")
+  expect_equal(assay(es, "more"),
+               getSubsetAssay(es, "antibodies", "counts")[c("CD4", "CD8"),
+                                                          c(3, 1)])
+  expect_equal(subsetParent(es, "more"),
+               list("antibodies/counts", "antibodies", "clean/ADT/clr",
+                    "clean", "counts"))
+  # not from an altExp, as its features aren't those of the main object
+  altExp(es, "ADT") <- altExp(makeAdtEs(), "ADT")
+  expect_error(createSubset(es, "no", parentAssay = "antibodies",
+                            altExp = "ADT"),
+               "Subset 'antibodies' is made from altExp 'ADT'", fixed = TRUE)
+  altExp(es, "ADT") <- NULL
+  # a round trip stores nothing new
+  for (name in fromAdt) {
+    expect_silent(same <- setSubsetExperiment(es, name,
+                                              getSubsetExperiment(es, name)))
+    expect_equal(seenBy(same, fromAdt), before, info = name)
+    expect_equal(assayNames(storedObject(same, name)),
+                 assayNames(storedObject(es, name)), info = name)
+    expect_equal(storedRows(same, name), storedRows(es, name), info = name)
+  }
+  # what was linked from the altExp isn't any more, so needs no unlink;
+  # from a kept subset, it does
+  counts <- getSubsetAssay(es, "antibodies", "counts") + 1L
+  expect_silent(changed <- setSubsetAssay(es, "antibodies", counts, "counts"))
+  expect_equal(getSubsetAssay(changed, "tcell", "counts"),
+               counts[c(3, 1), c(5, 2, 9)])
+  expect_error(setSubsetAssay(es, "tcell", assay(es, "tcell") + 1, "clr"),
+               "'clr' in subset 'tcell' is linked to", fixed = TRUE)
+  rowData(changed, subsetName = "antibodies")$isotype <- 3:1
+  expect_equal(rowData(changed, subsetName = "tcell")$isotype, c(1L, 3L))
+  # its primary assay is its own, and can't be dropped
+  value <- getSubsetExperiment(es, "adt2")
+  assays(value) <- list(other = assay(value, "counts") + 1)
+  expect_error(setSubsetExperiment(es, "adt2", value, dependents = "keep"),
+               "Subset 'adt2' was made from 'counts', which only it stores",
+               fixed = TRUE)
+})
+
+test_that("Subsets are kept in every class that has altExps (#127)", {
+  objects <- list(
+    spatial = makeAdtSpatial(),
+    spatialAdt = makeAdtSpatial("spe"),
+    tree = makeAdtTree()
+  )
+  for (class in names(objects)) {
+    es <- objects[[class]]
+    es <- createSubset(es, "half", cols = c(6, 1, 4))
+    es <- createSubset(es, "adt", rows = c(3, 1), cols = c(5, 2, 4),
+                       altExp = "ADT")
+    es <- createSubset(es, "below", rows = 2, cols = 3:2,
+                       parentAssay = "adt")
+    es <- createSubset(es, "halfAdt", rows = 3:2, cols = c(3, 1),
+                       parentAssay = "half", altExp = "ADT")
+    names <- c("adt", "below", "halfAdt")
+    before <- seenBy(es, names)
+    kept <- withoutAltExp(es)
+    expect_equal(seenBy(kept, names), before, info = class)
+    expect_equal(ownRows(kept), c("adt", "halfAdt"), info = class)
+    kept <- suppressMessages(
+      removeSubset(kept, c("half", "adt"), dependents = "keep")
+    )
+    expect_equal(seenBy(kept, c("below", "halfAdt")),
+                 before[c("below", "halfAdt")], info = class)
+  }
+  # an altExp that is a SummarizedExperiment
+  es <- makeKeepEs(adt = "se")
+  before <- seenBy(es, fromAdt)
+  expect_equal(seenBy(withoutAltExp(es), fromAdt), before)
+})
+
+test_that("Objects saved before the ownsRows slot still work (#127)", {
+  path <- test_path("fixtures", "es-1.25.9.rds")
+  old <- readRDS(path)
+  updated <- updateObject(readRDS(path))
+  expect_false(methods::.hasSlot(ExperimentSubset:::.subsets(old)[["adt"]],
+                                 "ownsRows"))
+  for (subset in as.list(ExperimentSubset:::.subsets(updated))) {
+    expect_true(methods::.hasSlot(subset, "ownsRows"))
+    expect_true(validObject(subset))
+  }
+  expect_equal(ownRows(updated), character(0))
+  names <- c("adt", "clean.antibodies", "tcell")
+  proteins <- assay(altExp(old, "ADT"), "counts")
+  for (es in list(old, updated)) {
+    expect_equal(assay(es, "adt"), proteins[c(4, 2), 2:7])
+    expect_equal(assay(es, "tcell"), log1p(proteins[c(3, 1), 2:5]))
+    before <- seenBy(es, names)
+    kept <- withoutAltExp(es)
+    expect_equal(seenBy(kept, names), before)
+    kept <- suppressMessages(
+      removeSubset(kept, c("clean", "clean.antibodies"), dependents = "keep")
+    )
+    expect_equal(seenBy(kept, c("adt", "tcell")), before[c("adt", "tcell")])
+  }
+})
+
+test_that("One call can lose an altExp and an assay of another (#127)", {
+  es <- makeKeepEs()
+  hto <- SingleCellExperiment(list(
+    tags = matrix(1:40, nrow = 2, dimnames = list(c("h1", "h2"),
+                                                  colnames(es))),
+    scaled = matrix(41:80, nrow = 2)
+  ))
+  altExp(es, "HTO") <- hto
+  es <- createSubset(es, "hash", rows = 2:1, cols = c(4, 9),
+                     parentAssay = "scaled", altExp = "HTO")
+  before <- seenBy(es, c(fromAdt, "hash"))
+  assay(hto, "scaled") <- NULL
+  error <- es
+  expect_error(
+    altExps(error) <- list(HTO = hto),
+    paste0("altExp 'ADT' is the parent of subsets 'antibodies' and 'adt2'. ",
+           "Assay 'HTO/scaled' is the parent assay of subset 'hash'.",
+           dependentsHint(3)), fixed = TRUE
+  )
+  said <- capture_messages(suppressWarnings(
+    altExps(es, dependents = "keep") <- list(HTO = hto)
+  ))
+  expect_true("Subset 'hash' now stores its own assay 'scaled'.\n" %in% said)
+  expect_length(said, 5)
+  # hash is still linked to HTO
+  expect_equal(ownRows(es), c("antibodies", "adt2"))
+  expect_equal(seenBy(es, fromAdt), before[fromAdt])
+  expect_equal(assay(es, "hash"), before$hash$assays[[2]])
+  expect_equal(subsetAssayNames(es, "hash"), c("tags", "scaled"))
+})
+
+test_that("A kept subset's parent can have a '/' in its name (#127)", {
+  es <- makeAdtEs(cleanClr = FALSE)
+  adt <- altExp(es, "ADT")
+  assay(adt, "raw/v2") <- assay(adt, "counts") * 2L
+  altExp(es, "ADT") <- adt
+  es <- createSubset(es, "adt", rows = c(3, 1), cols = 4:2,
+                     parentAssay = "raw/v2", altExp = "ADT")
+  es <- createSubset(es, "below", rows = 2, parentAssay = "adt")
+  before <- seenBy(es, c("adt", "below"))
+  kept <- withoutAltExp(es)
+  # a subset called like the part before the "/", with such an assay
+  kept <- createSubset(kept, "raw", rows = 1:5, cols = 1:6)
+  kept <- setSubsetAssay(kept, "raw", assay(kept, "raw") + 100L, "v2")
+  expect_equal(seenBy(kept, c("adt", "below")), before)
+  expect_equal(subsetParent(kept, "below"), list("adt", "ADT/raw/v2"))
+  kept <- suppressMessages(removeSubset(kept, "adt", dependents = "keep"))
+  expect_equal(seenBy(kept, "below"), before["below"])
+})
+
+test_that("The ownsRows slot is checked (#127)", {
+  flag <- "'ownsRows' must be TRUE or FALSE."
+  expect_error(ExperimentSubset:::AssaySubset(ownsRows = NA), flag,
+               fixed = TRUE)
+  expect_error(ExperimentSubset:::AssaySubset(ownsRows = c(TRUE, FALSE)),
+               flag, fixed = TRUE)
+  expect_error(ExperimentSubset:::AssaySubset(ownsRows = TRUE),
+               "'ownsRows' needs an 'altExpName'.", fixed = TRUE)
+  expect_true(validObject(
+    ExperimentSubset:::AssaySubset(altExpName = "ADT", ownsRows = TRUE)
+  ))
 })

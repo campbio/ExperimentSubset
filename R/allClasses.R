@@ -20,6 +20,10 @@ setClassUnion("NullOrNumeric", c("NULL", "numeric"))
 #'   as its own assay, the data its \code{parentAssay} names, as that data
 #'   is gone from where \code{parentAssay} points; \code{NA} when not
 #'   recorded (ADR 0008).
+#' @slot ownsRows \code{logical(1)}. \code{TRUE} when the rows of a subset
+#'   made with \code{createSubset(altExp =)} are no longer that altExp's,
+#'   which is gone, but those of \code{internalAssay}, which stores all that
+#'   the subset saw of it; \code{rowIndices} are then \code{1:n} (ADR 0011).
 #' @import methods
 .AssaySubset <- setClass(
   "AssaySubset",
@@ -30,12 +34,18 @@ setClassUnion("NullOrNumeric", c("NULL", "numeric"))
     parentAssay = "NullOrCharacter",
     internalAssay = "ANY",
     altExpName = "NullOrCharacter",
-    ownsParent = "logical"
+    ownsParent = "logical",
+    ownsRows = "logical"
   ),
-  prototype = prototype(ownsParent = FALSE),
+  prototype = prototype(ownsParent = FALSE, ownsRows = FALSE),
   validity = function(object) {
     if (length(.ownsParentSlot(object)) != 1)
       return("'ownsParent' must be TRUE, FALSE or NA.")
+    ownsRows <- .ownsRows(object)
+    if (!isTRUE(ownsRows) && !isFALSE(ownsRows))
+      return("'ownsRows' must be TRUE or FALSE.")
+    if (ownsRows && is.null(.rootAltExp(object)))
+      return("'ownsRows' needs an 'altExpName'.")
     TRUE
   }
 )

@@ -211,7 +211,7 @@
     chain <- .subsetChain(before, name)
     oldRoot <- .rowRoot(before, name)
     root <- .renamedRoot(after, oldRoot)
-    if (!is.null(root)
+    if (!is.null(root) && !root$own
         && is.null(.rootShape(after, root$container, root$altExp))) {
       lost[[name]] <- list(kind = "altExp", assay = NULL,
                            what = paste0("altExp '", root$altExp, "'"))
@@ -279,11 +279,14 @@
 }
 
 # The row root of a subset in before (from .rowRoot()), with the name its
-# altExp has in after, which may have renamed it; NULL for NULL
+# altExp has in after, which may have renamed it, and whether it owns its
+# rows there; NULL for NULL
 .renamedRoot <- function(after, root) {
   if (is.null(root))
     return(NULL)
-  root$altExp <- .rootAltExp(.subsets(after)[[root$start]])
+  start <- .subsets(after)[[root$start]]
+  root$altExp <- .rootAltExp(start)
+  root$own <- .ownsRows(start)
   root
 }
 
@@ -315,16 +318,12 @@
          .andList(sprintf("'%s'", names)))
 }
 
-# The end of the error for dependents = "error", for n subsets; without
-# keep, only "remove" is offered
-.dependentsHint <- function(n, keep = TRUE) {
+# The end of the error for dependents = "error", for n subsets
+.dependentsHint <- function(n) {
   it <- if (n == 1) c("it", "its") else c("them", "their")
-  remove <- paste0("dependents = \"remove\" to remove ", it[1],
-                   " and the subsets made from ", it[1], ".")
-  if (!keep)
-    return(paste0(" Use ", remove))
   paste0(" Use dependents = \"keep\" to keep ", it[1], ", with ", it[2],
-         " own copy of that data, or ", remove)
+         " own copy of that data, or dependents = \"remove\" to remove ",
+         it[1], " and the subsets made from ", it[1], ".")
 }
 
 # Stops, naming each subset in lost (from .lostParents()) and what it was
@@ -339,9 +338,7 @@
     paste0(what, " is the parent", if (kind == "assay") " assay", " of ",
            .subsetWords(subsets), ".")
   }, character(1))
-  altExps <- vapply(lost, function(l) l$kind == "altExp", logical(1))
-  stop(paste(sentences, collapse = " "),
-       .dependentsHint(length(lost), keep = !any(altExps)))
+  stop(paste(sentences, collapse = " "), .dependentsHint(length(lost)))
 }
 
 # x without the subsets in lost (from .lostParents()) and those below them
@@ -371,22 +368,28 @@
 }
 
 # after, with each subset in lost (from .lostParents()) storing as its own
-# what it saw of its lost assay in before, and so holding its own parent
-# data (ADR 0008), with a message; parents first,
-# by their chains in before, so one that sees its parent's copy needs
-# none. Stops, before anything
-# is stored, if an altExp they were made from was removed (#127).
+# what it saw of its lost assay in before, or all it saw of its lost
+# altExp, whose rows it then owns (.takeRows()), and so holding its own
+# parent data (ADR 0008), with a message; parents first, by their chains
+# in before, so one that sees its parent's copy needs none.
 .keepLost <- function(before, after, lost) {
-  if (any(vapply(lost, function(l) l$kind == "altExp", logical(1))))
-    stop("dependents = \"keep\" isn't supported yet when an altExp is ",
-         "removed (#127). Use dependents = \"remove\".")
   chains <- lapply(names(lost), function(name) .subsetChain(before, name))
   names(chains) <- names(lost)
   kept <- character(0)
   for (name in names(lost)[order(lengths(chains))]) {
-    assayName <- lost[[name]]$assay
     chain <- chains[[name]]
     root <- .renamedRoot(after, .rowRoot(before, name))
+    if (lost[[name]]$kind == "altExp") {
+      # the subsets below the one made from the altExp read through it
+      if (root$start != name)
+        next
+      taken <- .takeRows(before, after, name, .parentSubset(before, name))
+      after <- taken$x
+      .sayStored(name, "assay", taken$assays)
+      .sayStored(name, "rowData column", taken$columns)
+      next
+    }
+    assayName <- lost[[name]]$assay
     if (any(chain[-length(chain)] %in% kept)
         && assayName %in% names(.assayOwners(after, name, root, chain)))
       next
@@ -395,11 +398,58 @@
                                              withDimnames = FALSE))
     after <- .recordOwnsParent(after, name, assayName,
                                .parentSubset(before, name))
-    message("Subset '", name, "' now stores its own assay '", assayName,
-            "'.")
+    .sayStored(name, "assay", assayName)
     kept <- c(kept, name)
   }
   after
+}
+
+# Says that subset name now stores stored, the names of things of the kind
+# that what says, such as "assay"; nothing if there are none
+.sayStored <- function(name, what, stored) {
+  if (length(stored) == 0)
+    return(invisible(NULL))
+  message("Subset '", name, "' now stores its own ", what,
+          if (length(stored) > 1) "s", " ",
+          .andList(sprintf("'%s'", stored)), ".")
+}
+
+# after, with subset name, made with createSubset(altExp =) or from such a
+# subset, owning its rows (ADR 0011): it stores all that it saw in before
+# of the assays, rowData and row ranges that come with them, and no longer
+# needs the altExp. The only setter of ownsRows. It then holds its own
+# parent data (ADR 0008), if it saw that; container is the subset it is
+# made from in after, if any. A list of that x and the names of the assays
+# and the rowData columns that it didn't store before.
+#' @importMethodsFrom SummarizedExperiment rowRanges rowRanges<-
+.takeRows <- function(before, after, name, container) {
+  subset <- .subsets(after)[[name]]
+  internal <- .internalAssay(subset)
+  rowData <- .subsetData(before, name, "rowData")
+  owners <- .assayOwners(before, name)
+  columns <- setdiff(colnames(rowData), colnames(rowData(internal)))
+  # those it stored when it was made can be out of date
+  if (methods::is(internal, "RangedSummarizedExperiment")) {
+    frame <- .subsetFrame(before, name, internal, .rowRoot(before, name))
+    ranges <- rowRanges(frame)
+    names(ranges) <- rownames(internal)
+    rowRanges(internal) <- ranges
+  }
+  views <- lapply(names(owners), function(assayName) {
+    .subsetAssayView(before, name, assayName, withDimnames = FALSE)
+  })
+  names(views) <- names(owners)
+  assays(internal, withDimnames = FALSE) <- S4Vectors::SimpleList(views)
+  .subsets(after)[[name]] <- .copySubset(
+    subset, internalAssay = internal, ownsRows = TRUE,
+    rowIndices = seq_len(nrow(internal))
+  )
+  # replacing the ranges dropped the rowData
+  after <- .storeColumns(after, name, "rowData", rowData)
+  primary <- .primaryAssayName(before, name)
+  if (primary %in% names(owners))
+    after <- .recordOwnsParent(after, name, primary, container)
+  list(x = after, assays = names(owners)[owners != name], columns = columns)
 }
 
 # x with value stored as subset name's own assay assayName
@@ -455,8 +505,9 @@
 # x without the subsets in named, each removed in turn from the top down,
 # after the subsets made directly from it are made from its parent instead
 # (.reRoot()) and store what they saw from it (.keepSeenAssays(),
-# .keepSeen()). Subsets that are removed later say nothing about what they
-# stored.
+# .keepSeen()), or all they saw of the altExp their rows come from, if
+# they can't be linked to it any more (.mustTakeRows(), #127). Subsets that
+# are removed later say nothing about what they stored.
 .removeKeeping <- function(x, named) {
   depth <- vapply(named, function(name) length(.subsetChain(x, name)),
                   integer(1))
@@ -471,9 +522,12 @@
     # changed, so no parent walk can take a bare one for a subset's name
     for (child in children) {
       x <- .reRoot(before, x, child, removed)
-      seen <- .keepSeenAssays(before, x, child, removed)
+      seen <- if (.mustTakeRows(before, child, removed))
+        .takeRows(before, x, child, up)
+      else
+        .keepSeenAssays(before, x, child, removed)
       x <- seen$x
-      stored[[child]] <- seen$stored
+      stored[[child]] <- seen
       .checkReRooted(.withoutSubsets(x, removed), child, up)
     }
     x <- .withoutSubsets(x, removed)
@@ -488,8 +542,8 @@
 # removed's parent instead: its indices composed through removed's, and
 # its parentAssay naming its primary assay one level up. A child made
 # with createSubset(altExp =) from removed's view of an altExp keeps its
-# rows if removed's parent sees that altExp with the same rows; one below
-# a subset made with createSubset(altExp =) that is removed becomes one.
+# rows; one below a subset made with createSubset(altExp =) that is
+# removed becomes one.
 .reRoot <- function(before, x, child, removed) {
   subset <- .subsets(x)[[child]]
   parent <- .subsets(x)[[removed]]
@@ -500,7 +554,6 @@
   if (!is.null(altExp)) {
     # its rows are positions in that altExp's features
     rows <- .rowIndices(subset)
-    .checkSameRoot(before, child, removed, up, altExp)
   } else {
     altExp <- .rootAltExp(parent)
   }
@@ -552,22 +605,24 @@
   owner != removed
 }
 
-# Stops unless up (a subset, or NULL for the main object) sees the altExp
-# called altExp with the rows that removed sees, for child, made from
-# removed's view of it
-.checkSameRoot <- function(x, child, removed, up, altExp) {
-  old <- .rootShape(x, removed, altExp)
-  new <- .rootShape(x, up, altExp)
-  if (is.null(new) || !.sameAltExpShape(old, new))
-    stop("Subset '", child, "' can't be kept: altExp '", altExp,
-         "' of subset '", removed, "' has other rows than that of its ",
-         "parent. Use dependents = \"remove\".")
-  invisible(NULL)
+# TRUE if subset child, made directly from subset removed of x, must own
+# its rows once removed is gone: they are positions in removed's view of an
+# altExp, which removed's parent doesn't see, or sees with other rows or
+# another class; or in rows that removed owns
+.mustTakeRows <- function(x, child, removed) {
+  subset <- .subsets(x)[[child]]
+  altExp <- .rootAltExp(subset)
+  if (is.null(altExp))
+    return(.ownsRows(.subsets(x)[[removed]]))
+  if (.ownsRows(subset))
+    return(FALSE)
+  new <- .rootShape(x, .parentSubset(x, removed), altExp)
+  is.null(new) || !.sameAltExpShape(.rootShape(x, removed, altExp), new)
 }
 
 # x with subset child, re-rooted from subset removed (.reRoot()), storing
 # as its own the assays it saw in before from removed's own storage: a
-# list of that x and stored, their names. If its primary assay was
+# list of that x and assays, their names. If its primary assay was
 # removed's, or it stored its own copy of one that it would otherwise see
 # from removed, it now holds its own parent data, unless its new parent
 # has that assay (ADR 0008).
@@ -589,22 +644,20 @@
   if (.keepsParentFrom(before, child, removed, owners, stored, root))
     x <- .recordOwnsParent(x, child, .primaryAssayName(before, child),
                            .parentSubset(before, removed))
-  list(x = x, stored = stored)
+  list(x = x, assays = stored)
 }
 
-# x with subset child, which now stores the assays in stored
-# (.keepSeenAssays()), also storing as its own the altExps, rowData and
-# colData columns, spatial coordinates and trees it saw in before from
-# subset removed, with a message for all of them unless quiet
+# x with subset child, which now stores the assays and rowData columns
+# named in stored (.keepSeenAssays(), .takeRows()), also storing as its own
+# the altExps, rowData and colData columns, spatial coordinates and trees
+# it saw in before from subset removed, with a message for all of them
+# unless quiet
 .keepSeen <- function(before, x, child, removed, stored, quiet = FALSE) {
   say <- if (quiet) function(...) invisible(NULL) else message
+  sayStored <- if (quiet) say else .sayStored
   altExps <- .keepSeenAltExps(before, x, child, removed)
   x <- altExps$x
-  stored <- c(stored, altExps$stored)
-  if (length(stored) > 0)
-    say("Subset '", child, "' now stores its own ",
-        if (length(stored) == 1) "assay " else "assays ",
-        .andList(sprintf("'%s'", stored)), ".")
+  sayStored(child, "assay", c(stored$assays, altExps$stored))
   for (altExp in names(altExps$unnamed)) {
     n <- altExps$unnamed[[altExp]]
     say("Subset '", child, "' now stores its own ",
@@ -614,11 +667,8 @@
   for (what in c("rowData", "colData")) {
     columns <- .keepSeenColumns(before, x, child, removed, what)
     x <- columns$x
-    n <- length(columns$stored)
-    if (n > 0)
-      say("Subset '", child, "' now stores its own ", what,
-          if (n == 1) " column " else " columns ",
-          .andList(sprintf("'%s'", columns$stored)), ".")
+    sayStored(child, paste(what, "column"),
+              c(if (what == "rowData") stored$columns, columns$stored))
   }
   if (identical(.spatialCoordsOwner(before, child), removed)) {
     coords <- .subsetSpatialCoords(before, child)
