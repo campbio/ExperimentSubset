@@ -9056,7 +9056,7 @@ test_that("Keeping stores nothing a subset stored already (#127)", {
                fixed = TRUE)
 })
 
-test_that("A kept subset has the altExp's current row ranges (#127)", {
+test_that("A kept subset has what its altExp has now, such as ranges (#127)", {
   # an altExp keeps its ranges only if it is a SingleCellExperiment
   es <- makeAdtEs(cleanClr = FALSE)
   ranges <- GRanges("chr1", IRanges(1:4 * 10, width = 5),
@@ -9082,6 +9082,23 @@ test_that("A kept subset has the altExp's current row ranges (#127)", {
   kept <- withoutAltExp(es)
   expect_equal(seenBy(kept, names), before)
   expect_equal(subsetRownames(kept, "second"), c("x", "y"))
+
+  # and the reference sequences of a TreeSummarizedExperiment
+  es <- makeAdtEs(cleanClr = FALSE)
+  adt <- TreeSummarizedExperiment(list(counts = assay(altExp(es, "ADT"))))
+  altExp(es, "ADT") <- adt
+  es <- createSubset(es, "adt", rows = c(3, 1), altExp = "ADT")
+  sequences <- DNAStringSet(c("A", "CC", "GGG", "TTTT"))
+  names(sequences) <- rownames(adt)
+  referenceSeq(adt) <- sequences
+  altExp(es, "ADT") <- adt
+  before <- seenBy(es, "adt")
+  expect_equal(as.character(referenceSeq(before$adt$experiment)),
+               c(CD8 = "GGG", CD3 = "A"))
+  kept <- withoutAltExp(es)
+  expect_equal(seenBy(kept, "adt"), before)
+  expect_equal(as.character(referenceSeq(getSubsetExperiment(kept, "adt"))),
+               c(CD8 = "GGG", CD3 = "A"))
 })
 
 test_that("An altExp that only a subset stores can go too (#127)", {

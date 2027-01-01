@@ -438,6 +438,9 @@
   if (methods::is(internal, "SingleCellExperiment"))
     SingleCellExperiment::mainExpName(internal) <-
       SingleCellExperiment::mainExpName(frame)
+  if (methods::is(internal, "TreeSummarizedExperiment"))
+    TreeSummarizedExperiment::referenceSeq(internal) <-
+      TreeSummarizedExperiment::referenceSeq(frame)
   views <- lapply(names(owners), function(assayName) {
     .subsetAssayView(before, name, assayName, withDimnames = FALSE)
   })
