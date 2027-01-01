@@ -1,6 +1,6 @@
 # 0010. A subset's colData and rowData link to its parents
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-31
 - **Deciders:** Joshua D. Campbell
 
