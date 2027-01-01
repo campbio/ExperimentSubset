@@ -46,4 +46,4 @@ why, is the point.
 | [0008](0008-owns-parent-slot.md) | Subsets that hold their own parent data: an ownsParent slot on AssaySubset | Accepted | 2026-12-12 |
 | [0009](0009-own-parent-first.md) | A subset's own parent data is resolved before any name | Accepted | 2026-12-29 |
 | [0010](0010-link-coldata-rowdata.md) | A subset's colData and rowData link to its parents | Accepted | 2026-12-31 |
-| [0011](0011-owns-rows-slot.md) | Subsets whose rows are their own: an ownsRows slot on AssaySubset | Proposed | 2027-01-01 |
+| [0011](0011-owns-rows-slot.md) | Subsets whose rows are their own: an ownsRows slot on AssaySubset | Accepted | 2027-01-01 |

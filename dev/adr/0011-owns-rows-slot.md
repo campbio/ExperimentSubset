@@ -1,6 +1,6 @@
 # 0011. Subsets whose rows are their own: an ownsRows slot on AssaySubset
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2027-01-01
 - **Deciders:** Joshua D. Campbell
 
