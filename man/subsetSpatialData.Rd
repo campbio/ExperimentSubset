@@ -40,8 +40,7 @@ None: these fail with an error.
   are defunct, because \code{spatialData()} and \code{spatialData<-}
   are deprecated in SpatialExperiment, which now keeps these columns in
   \code{colData}. Use \code{subsetColData(x, subsetName)} to get them,
-  which returns all of the subset's colData columns, with
-  \code{parentColData = TRUE} to include the main object's, and
+  which returns all of the colData columns the subset sees, and
   \code{colData(x, subsetName = "name")$column <- values} to add a
   column to a subset. \code{spatialData(x)} without \code{subsetName}
   is SpatialExperiment's method, unchanged.

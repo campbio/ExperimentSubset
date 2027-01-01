@@ -119,19 +119,27 @@ has row names. Default \code{TRUE}.}
   \item{\code{subsetName}}{\code{character(1)} Name of the subset whose
     data to get or set. Leave it out for the main object's.}
   \item{\code{parentRowData}}{\code{logical(1)} For \code{rowData()}
-    of a subset, whether to include the main object's columns.
-    Default \code{FALSE}.}
-  \item{\code{parentColData}}{\code{logical(1)} For \code{colData()}
-    of a subset, whether to include the main object's columns.
-    Default \code{FALSE}.}
+    of a subset, whether to include the linked columns of its parents;
+    \code{FALSE} gives only the subset's own. Default \code{TRUE}.}
+  \item{\code{parentColData}}{\code{logical(1)} The same for
+    \code{colData()}. Default \code{TRUE}.}
+  \item{\code{unlink}}{For \code{rowData<-} and \code{colData<-} with
+    \code{subsetName}: \code{TRUE}, \code{FALSE} or a character vector
+    of column names. Store columns of \code{value} that have the name
+    of a linked column but other values: with \code{TRUE}, every such
+    column; with names, only those. Any other such column is an error,
+    and nothing is stored. A message names each column that is
+    unlinked. Default \code{FALSE}. Any other value is an error without
+    \code{subsetName}.}
 }
 Without \code{subsetName}, other arguments are passed on to the method
 of the class \code{x} extends.}
 
 \item{value}{A \code{DataFrame} with one row per row (\code{rowData<-})
 or column (\code{colData<-}) of the subset or the main object, or
-\code{NULL} to remove all columns (a \code{SpatialExperiment} keeps
-its \code{sample_id} column). For a subset, a \code{data.frame}
+\code{NULL} to remove all columns, or all of the subset's own (a
+\code{SpatialExperiment} keeps its \code{sample_id} column). For a
+subset, a \code{data.frame}
 is also accepted and converted to a \code{DataFrame}; for the main
 object, \code{colData<-} with a \code{data.frame} is an error. For a
 subset, the rownames of \code{value} must be \code{NULL} or the
@@ -147,15 +155,37 @@ Get or set the \code{rowData} or \code{colData} of a subset
   by naming it with \code{subsetName}. Without \code{subsetName}, these
   methods act on the main object, as for the class \code{x} extends.
 
-  A subset stores only its own columns. With \code{parentRowData = TRUE}
-  or \code{parentColData = TRUE}, the main object's columns come first,
-  for the subset's rows or columns, and a subset's own column hides the
-  main object's column of the same name, with a message if their values
-  differ. When setting a subset's data, columns that came from the main
-  object, in data read with \code{parentRowData = TRUE} or
-  \code{parentColData = TRUE}, are left out with a message, so only the
-  subset's own are stored. To add one column, use
-  \code{colData(x, subsetName = "name")$column <- values}.
+  A subset sees the columns of the main object, then those of each subset
+  it was made from, directly or through other subsets, then its own. The
+  columns of its parents are linked, as assays are: they are looked up at
+  each read, so a change to them is seen in the subset, and they aren't
+  stored again. A column hides those of the same name from further up.
+  The rowData of a subset made with \code{createSubset(altExp =)} is that
+  altExp's, as its rows are the altExp's features.
+
+  To add one column, use
+  \code{colData(x, subsetName = "name")$column <- values}. When setting a
+  subset's data:
+  \itemize{
+    \item A linked column with the same values isn't stored. The names of
+      the values don't matter, nor whether they are integer or double, or
+      an \code{Rle} or a plain vector. A factor and a character vector do
+      differ.
+    \item A linked column with other values is an error, unless
+      \code{unlink} allows it. The subset then stores its own, with a
+      message, and the subsets made from it see that one.
+    \item A linked column that \code{value} doesn't have stays linked. So
+      it can't be removed in a subset, and renaming it stores a copy
+      under the new name.
+    \item The subset's own columns are replaced by those in \code{value}.
+      Setting one to \code{NULL} removes it, and a linked column of that
+      name is seen again.
+    \item Changes to the metadata of a linked column (its row of
+      \code{mcols()}) aren't stored.
+  }
+  The \code{sample_id} of a \code{SpatialExperiment} is always the main
+  object's, and changing it in a subset is an error, even with
+  \code{unlink}.
 }
 \examples{
 # an object with 10 genes and 20 cells
@@ -170,12 +200,18 @@ es$sample <- rep(c("A", "B"), each = 10)
 es <- createSubset(es, subsetName = "first", rows = 1:5, cols = 1:8)
 # a cluster label for each of the subset's 8 cells
 colData(es, subsetName = "first")$cluster <- rep(1:2, times = 4)
-# the subset's own columns
+# the main object's columns, linked, then the subset's own
 colData(es, subsetName = "first")
-# with the main object's columns first
-colData(es, subsetName = "first", parentColData = TRUE)
-# the subset's rowData, which has no columns yet
-rowData(es, subsetName = "first")
+# only the subset's own columns
+colData(es, subsetName = "first", parentColData = FALSE)
+# other values for a linked column need unlink
+colData(es, subsetName = "first", unlink = "sample")$sample <- "C"
+colData(es, subsetName = "first")
+# the main object's column is unchanged
+es$sample
+# without its own column, the subset sees the linked one again
+colData(es, subsetName = "first")$sample <- NULL
+colData(es, subsetName = "first")
 }
 \seealso{
 \code{\link{subsetRowData}}, \code{\link{subsetColData}},

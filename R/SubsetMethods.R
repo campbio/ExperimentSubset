@@ -272,18 +272,20 @@ for (cls in .esClasses) {
   setReplaceMethod(
     f = "subsetColData",
     signature = signature(x = cls),
-    definition = function(x, subsetName, value) {
-      .subsetColData(x, subsetName) <- value
-      return(x)
+    definition = function(x, subsetName, unlink = FALSE, value) {
+      .isSubset(x, subsetName)
+      .checkUnlink(unlink, "column names")
+      .setSubsetData(x, subsetName, "colData", value, unlink)
     }
   )
 
   setReplaceMethod(
     f = "subsetRowData",
     signature = signature(x = cls),
-    definition = function(x, subsetName, value) {
-      .subsetRowData(x, subsetName) <- value
-      return(x)
+    definition = function(x, subsetName, unlink = FALSE, value) {
+      .isSubset(x, subsetName)
+      .checkUnlink(unlink, "column names")
+      .setSubsetData(x, subsetName, "rowData", value, unlink)
     }
   )
 
@@ -488,16 +490,18 @@ for (cls in .esClasses) {
   setMethod(
     f = "subsetRowData",
     signature = signature(x = cls),
-    definition = function(x, subsetName, parentRowData) {
-      .subsetRowData(x, subsetName, parentRowData)
+    definition = function(x, subsetName, parentRowData = TRUE) {
+      .getSubsetData(x, subsetName, "rowData",
+                     list(parentRowData = parentRowData))
     }
   )
 
   setMethod(
     f = "subsetColData",
     signature = signature(x = cls),
-    definition = function(x, subsetName, parentColData) {
-      .subsetColData(x, subsetName, parentColData)
+    definition = function(x, subsetName, parentColData = TRUE) {
+      .getSubsetData(x, subsetName, "colData",
+                     list(parentColData = parentColData))
     }
   )
 

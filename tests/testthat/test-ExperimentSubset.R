@@ -179,7 +179,7 @@ test_that("ExperimentSubset() wraps a SummarizedExperiment", {
     rowData(es, subsetName = "s2"),
     DataFrame(col1 = c(seq(subsetDim(es, subsetName = "s2")[1])))
   )
-  expect_equal(ncol(rowData(es, subsetName = "s2")), 1)
+  expect_equal(ncol(rowData(es, subsetName = "s2", parentRowData = FALSE)), 1)
   expect_equal(rowData(es, subsetName = "s2")$col1, seq_len(15))
 
   # compare the whole message, so it is one line with no runs of spaces
@@ -1835,23 +1835,28 @@ test_that("Writing back parent rowData or colData stores no copies", {
 
   s1ColData <- colData(es, subsetName = "s1", parentColData = TRUE)
   s1ColData$score <- 1:4
-  expect_message(colData(es, subsetName = "s1") <- s1ColData,
-                 regexp = "batch")
-  expect_equal(colnames(colData(es, subsetName = "s1")), "score")
+  expect_message(colData(es, subsetName = "s1") <- s1ColData, NA)
+  expect_equal(
+    colnames(colData(es, subsetName = "s1", parentColData = FALSE)), "score"
+  )
   withParent <- colData(es, subsetName = "s1", parentColData = TRUE)
   expect_equal(sum(colnames(withParent) == "batch"), 1L)
 
-  # a column the user adds with a parent column's name is stored
-  own <- colData(es, subsetName = "s1")
+  # a column the user adds with a parent column's name needs unlink (#50)
+  own <- colData(es, subsetName = "s1", parentColData = FALSE)
   own$batch <- letters[1:4]
-  expect_message(colData(es, subsetName = "s1") <- own, NA)
+  expect_error(colData(es, subsetName = "s1") <- own,
+               "'batch' in subset 's1' is linked to", fixed = TRUE)
+  expect_message(colData(es, subsetName = "s1", unlink = TRUE) <- own,
+                 regexp = "batch")
   expect_equal(colData(es, subsetName = "s1")$batch, letters[1:4])
 
   s1RowData <- rowData(es, subsetName = "s1", parentRowData = TRUE)
   s1RowData$rank <- 5:1
-  expect_message(rowData(es, subsetName = "s1") <- s1RowData,
-                 regexp = "symbol")
-  expect_equal(colnames(rowData(es, subsetName = "s1")), "rank")
+  expect_message(rowData(es, subsetName = "s1") <- s1RowData, NA)
+  expect_equal(
+    colnames(rowData(es, subsetName = "s1", parentRowData = FALSE)), "rank"
+  )
 })
 
 test_that("A subset's own column hides the main object's (#57)", {
@@ -1863,74 +1868,84 @@ test_that("A subset's own column hides the main object's (#57)", {
   es <- ExperimentSubset(sce)
   es <- createSubset(es, "s1", rows = 1:5, cols = 1:8,
                      parentAssay = "counts")
-  colData(es, subsetName = "s1") <- DataFrame(score = 1:8)
-  rowData(es, subsetName = "s1") <- DataFrame(rank = 5:1)
+  # different values: stored with unlink, which gives the message (#50)
+  expect_message(
+    colData(es, subsetName = "s1", unlink = TRUE) <- DataFrame(score = 1:8),
+    regexp = "score.*colData of the main object"
+  )
+  expect_message(
+    rowData(es, subsetName = "s1", unlink = TRUE) <- DataFrame(rank = 5:1),
+    regexp = "rank.*rowData of the main object"
+  )
 
-  # different values: one column, the subset's, with a message
+  # one column, the subset's
   expect_message(
     s1ColData <- colData(es, subsetName = "s1", parentColData = TRUE),
-    regexp = "score.*colData\\(x\\)"
+    NA
   )
   expect_equal(colnames(s1ColData), c("batch", "score"))
   expect_equal(s1ColData$score, 1:8)
   expect_equal(s1ColData$batch, colData(sce)$batch[1:8])
   expect_message(
     s1RowData <- rowData(es, subsetName = "s1", parentRowData = TRUE),
-    regexp = "rank.*rowData\\(x\\)"
+    NA
   )
   expect_equal(colnames(s1RowData), c("symbol", "rank"))
   expect_equal(s1RowData$rank, 5:1)
 
   # writing back keeps the subset's values and leaves out the main object's
-  suppressMessages(colData(es, subsetName = "s1") <- s1ColData)
-  expect_equal(colnames(colData(es, subsetName = "s1")), "score")
+  ownCols <- function(es, subsetName) {
+    colnames(colData(es, subsetName = subsetName, parentColData = FALSE))
+  }
+  ownRows <- function(es, subsetName) {
+    colnames(rowData(es, subsetName = subsetName, parentRowData = FALSE))
+  }
+  expect_message(colData(es, subsetName = "s1") <- s1ColData, NA)
+  expect_equal(ownCols(es, "s1"), "score")
   expect_equal(colData(es, subsetName = "s1")$score, 1:8)
   expect_equal(colData(es)$score, rep(0, ncol(sce)))
-  suppressMessages(rowData(es, subsetName = "s1") <- s1RowData)
-  expect_equal(colnames(rowData(es, subsetName = "s1")), "rank")
+  expect_message(rowData(es, subsetName = "s1") <- s1RowData, NA)
+  expect_equal(ownRows(es, "s1"), "rank")
   expect_equal(rowData(es, subsetName = "s1")$rank, 5:1)
   expect_equal(rowData(es)$rank, rep(0, nrow(sce)))
 
   # the extracted object has the same columns, and stores back the same way
-  s1 <- suppressMessages(getSubsetExperiment(es, "s1"))
+  expect_message(s1 <- getSubsetExperiment(es, "s1"), NA)
   expect_equal(colnames(colData(s1)), c("batch", "score"))
   expect_equal(s1$score, 1:8)
   expect_equal(colnames(rowData(s1)), c("symbol", "rank"))
   expect_equal(rowData(s1)$rank, 5:1)
-  es <- suppressMessages(setSubsetExperiment(es, "s1", s1))
-  expect_equal(colnames(colData(es, subsetName = "s1")), "score")
+  expect_message(es <- setSubsetExperiment(es, "s1", s1), NA)
+  expect_equal(ownCols(es, "s1"), "score")
   expect_equal(colData(es, subsetName = "s1")$score, 1:8)
-  expect_equal(colnames(rowData(es, subsetName = "s1")), "rank")
+  expect_equal(ownRows(es, "s1"), "rank")
 
-  # a subset of a subset: its own column hides the main object's too
+  # a subset of a subset: its own column hides s1's and the main object's
   es <- createSubset(es, "s2", cols = 1:4, parentAssay = "s1")
-  colData(es, subsetName = "s2") <- DataFrame(score = 11:14)
-  s2ColData <- suppressMessages(
-    colData(es, subsetName = "s2", parentColData = TRUE)
+  expect_equal(colData(es, subsetName = "s2")$score, 1:4)
+  suppressMessages(
+    colData(es, subsetName = "s2", unlink = TRUE) <- DataFrame(score = 11:14)
   )
+  s2ColData <- colData(es, subsetName = "s2", parentColData = TRUE)
   expect_equal(colnames(s2ColData), c("batch", "score"))
   expect_equal(s2ColData$score, 11:14)
 
-  # the same values: one column, and no message
+  # the subset's own can have the main object's values: still one column
   colData(es, subsetName = "s1") <- DataFrame(score = rep(0, 8))
-  expect_message(
-    s1ColData <- colData(es, subsetName = "s1", parentColData = TRUE),
-    NA
-  )
+  s1ColData <- colData(es, subsetName = "s1", parentColData = TRUE)
   expect_equal(colnames(s1ColData), c("batch", "score"))
+  expect_equal(ownCols(es, "s1"), "score")
   rowData(es, subsetName = "s1") <- DataFrame(rank = rep(0, 5))
-  expect_message(
-    s1RowData <- rowData(es, subsetName = "s1", parentRowData = TRUE),
-    NA
-  )
+  s1RowData <- rowData(es, subsetName = "s1", parentRowData = TRUE)
   expect_equal(colnames(s1RowData), c("symbol", "rank"))
 
-  # equal values of another type count as different: integer, not double
-  colData(es, subsetName = "s1") <- DataFrame(score = rep(0L, 8))
+  # integer and double values that are equal count as the same (#50)
+  colData(es, subsetName = "s1") <- NULL
   expect_message(
-    colData(es, subsetName = "s1", parentColData = TRUE),
-    regexp = "score"
+    colData(es, subsetName = "s1") <- DataFrame(score = rep(0L, 8)),
+    NA
   )
+  expect_equal(ownCols(es, "s1"), character(0))
 })
 
 test_that("A main object's repeated column name is checked (#57)", {
@@ -1940,12 +1955,13 @@ test_that("A main object's repeated column name is checked (#57)", {
   colData(sce) <- cbind(sameScores, otherScores)
   es <- ExperimentSubset(sce)
   es <- createSubset(es, "s1", cols = 1:8)
-  colData(es, subsetName = "s1") <- DataFrame(score = rep(0, 8))
   # the second copy differs from the subset's column
-  expect_message(
-    s1ColData <- colData(es, subsetName = "s1", parentColData = TRUE),
-    regexp = "score"
-  )
+  own <- DataFrame(score = rep(0, 8))
+  expect_error(colData(es, subsetName = "s1") <- own,
+               "'score' in subset 's1' is linked to", fixed = TRUE)
+  expect_message(colData(es, subsetName = "s1", unlink = TRUE) <- own,
+                 regexp = "score")
+  s1ColData <- colData(es, subsetName = "s1", parentColData = TRUE)
   expect_equal(colnames(s1ColData), "score")
 })
 
@@ -1996,13 +2012,15 @@ test_that("Subset data setters take NULL or a data.frame", {
   rowData(es, subsetName = "s1") <- data.frame(rank = 5:1)
   expect_equal(rowData(es, subsetName = "s1")$rank, 5:1)
   rowData(es, subsetName = "s1") <- NULL
-  expect_equal(ncol(rowData(es, subsetName = "s1")), 0L)
+  expect_equal(ncol(rowData(es, subsetName = "s1", parentRowData = FALSE)),
+               0L)
   expect_equal(rowData(es)$symbol, rownames(sce))
 
   colData(es, subsetName = "s1") <- data.frame(group = letters[1:4])
   expect_equal(colData(es, subsetName = "s1")$group, letters[1:4])
   colData(es, subsetName = "s1") <- NULL
-  expect_equal(ncol(colData(es, subsetName = "s1")), 0L)
+  expect_equal(ncol(colData(es, subsetName = "s1", parentColData = FALSE)),
+               0L)
   expect_equal(subsetColnames(es, "s1"), colnames(sce)[1:4])
   expect_equal(colData(es)$batch, colData(sce)$batch)
   # the main object accepts only a DataFrame or NULL, as SummarizedExperiment
@@ -2017,7 +2035,7 @@ test_that("Subset data setters take NULL or a data.frame", {
   expect_equal(subsetRowData(es, "s1")$rank, 5:1)
   expect_equal(subsetRownames(es, "s1"), rownames(sce)[1:5])
   subsetRowData(es, "s1") <- NULL
-  expect_equal(ncol(subsetRowData(es, "s1")), 0L)
+  expect_equal(ncol(subsetRowData(es, "s1", parentRowData = FALSE)), 0L)
   subsetColData(es, "s1") <- DataFrame(group = letters[1:4])
   fromDataFrame <- subsetColData(es, "s1")
   subsetColData(es, "s1") <- data.frame(group = letters[1:4])
@@ -2025,7 +2043,7 @@ test_that("Subset data setters take NULL or a data.frame", {
   expect_equal(subsetColData(es, "s1")$group, letters[1:4])
   expect_equal(subsetColnames(es, "s1"), colnames(sce)[1:4])
   subsetColData(es, "s1") <- NULL
-  expect_equal(ncol(subsetColData(es, "s1")), 0L)
+  expect_equal(ncol(subsetColData(es, "s1", parentColData = FALSE)), 0L)
   valueMsg <- "'value' must be a DataFrame, a data.frame or NULL."
   expect_error(subsetRowData(es, "s1") <- 1:5, valueMsg,
                fixed = TRUE)
@@ -2033,16 +2051,6 @@ test_that("Subset data setters take NULL or a data.frame", {
                fixed = TRUE)
   expect_error(rowData(es, subsetName = "s1") <- 1:5, valueMsg,
                fixed = TRUE)
-
-  # the parent-column mark is never stored
-  s1RowData <- rowData(es, subsetName = "s1", parentRowData = TRUE)
-  rowData(es) <- rowData(es)
-  expect_null(S4Vectors::mcols(rowData(es))$fromParentData)
-  s1ColData <- colData(es, subsetName = "s1", parentColData = TRUE)
-  s1ColData$score <- 1:4
-  suppressMessages(colData(es, subsetName = "s1") <- s1ColData)
-  storedInfo <- S4Vectors::mcols(colData(es, subsetName = "s1"))
-  expect_null(storedInfo$fromParentData)
 })
 
 test_that("colData<- rejects other values in every Subset class", {
@@ -2749,7 +2757,7 @@ test_that("setSubsetExperiment stores what a tool added", {
   es <- ExperimentSubset(sce)
   es <- createSubset(es, "s1", rows = 1:20, cols = 1:10)
   sub <- getSubsetExperiment(es, "s1")
-  # parent columns are included and tagged
+  # parent columns are included
   expect_equal(sub$batch, sce$batch[1:10])
   expect_equal(rowData(sub)$symbol, rowData(sce)$symbol[1:20])
 
@@ -2766,10 +2774,13 @@ test_that("setSubsetExperiment stores what a tool added", {
   expect_equal(subsetAssayNames(es), c("s1", "s1/scaled"))
   expect_equal(as.matrix(assay(es, "s1/scaled")), scaled)
   expect_equal(reducedDim(es, "PCA", subsetName = "s1"), pca)
-  expect_equal(colnames(colData(es, subsetName = "s1")), "cluster")
+  expect_equal(
+    colnames(colData(es, subsetName = "s1", parentColData = FALSE)), "cluster"
+  )
   expect_equal(colData(es, subsetName = "s1")$cluster, rep(1:2, 5))
-  expect_equal(colnames(rowData(es, subsetName = "s1")),
-               "variable")
+  expect_equal(
+    colnames(rowData(es, subsetName = "s1", parentRowData = FALSE)), "variable"
+  )
   expect_equal(metadata(es, subsetName = "s1")$note, "clustered")
   # the main object is unchanged
   expect_equal(colnames(colData(es)), "batch")
@@ -4921,7 +4932,9 @@ test_that("rowData, colData and getSubsetExperiment() of an altExp subset", {
   rows <- rowData(es, subsetName = "clean.antibodies", parentRowData = TRUE)
   expect_equal(rows$isotype, c(FALSE, TRUE))
   expect_equal(rownames(rows), c("CD3", "Isotype"))
-  expect_equal(ncol(rowData(es, subsetName = "clean.antibodies")), 0)
+  ownRows <- rowData(es, subsetName = "clean.antibodies",
+                     parentRowData = FALSE)
+  expect_equal(ncol(ownRows), 0)
   cols <- colData(es, subsetName = "clean.antibodies", parentColData = TRUE)
   expect_equal(cols$batch, es$batch[3:14])
 
@@ -7857,4 +7870,1017 @@ test_that(".missingParent() gives the name a parent lacks (#148)", {
   adt <- createSubset(makeAdtEs(), "a", rows = 1:3, cols = 1:4,
                       altExp = "ADT")
   expect_null(missingParent(adt, "a"))
+})
+
+# Linked rowData and colData (#50) -----------------------------------------
+
+# 6 genes and 10 cells, with subsets three deep, "clean", "tcells" and
+# "cd8", each picking its parent's rows and columns in another order.
+# "clean" stores a column of its own in rowData and colData, and so does
+# "cd8". The main object's cells are 2, 7, 3, 9 in "tcells" and 3, 2, 7 in
+# "cd8"; its genes are 6, 3, 5 in "tcells" and 5, 6 in "cd8". cells and
+# genes number the names, and suffix ends the subset names, for a second
+# object to combine with
+makeLinkedEs <- function(named = TRUE, cells = 1:10, genes = 1:6,
+                         suffix = "") {
+  counts <- matrix(as.numeric(1:60), nrow = 6)
+  if (named)
+    dimnames(counts) <- list(paste0("gene", genes), paste0("cell", cells))
+  es <- ExperimentSubset(list(counts = counts))
+  es$batch <- rep(c("A", "B"), 5)
+  es$size <- as.numeric(1:10)
+  rowData(es)$symbol <- LETTERS[1:6]
+  clean <- paste0("clean", suffix)
+  tcells <- paste0("tcells", suffix)
+  cd8 <- paste0("cd8", suffix)
+  es <- createSubset(es, clean, rows = c(5, 3, 1, 6),
+                     cols = c(9, 7, 5, 3, 1, 2), parentAssay = "counts")
+  colData(es, subsetName = clean)$cluster <- 1:6
+  rowData(es, subsetName = clean)$rank <- c(10, 20, 30, 40)
+  es <- createSubset(es, tcells, rows = c(4, 2, 1), cols = c(6, 2, 4, 1),
+                     parentAssay = clean)
+  es <- createSubset(es, cd8, rows = c(3, 1), cols = c(3, 1, 2),
+                     parentAssay = tcells)
+  colData(es, subsetName = cd8)$score <- c(0.3, 0.1, 0.2)
+  rowData(es, subsetName = cd8)$marker <- c(TRUE, FALSE)
+  es
+}
+
+# The object a subset stores, to tell its own columns from linked ones
+storedObject <- function(es, subsetName) {
+  ExperimentSubset:::.internalAssay(ExperimentSubset:::.subsets(es)[[
+    subsetName
+  ]])
+}
+storedCols <- function(es, subsetName) {
+  colnames(colData(storedObject(es, subsetName)))
+}
+storedRows <- function(es, subsetName) {
+  colnames(rowData(storedObject(es, subsetName)))
+}
+
+# es with a colData column stored in a subset as versions before #50 did,
+# whatever the subset sees under that name
+storeSavedColumn <- function(es, subsetName, name, value) {
+  subsets <- ExperimentSubset:::.subsets(es)
+  internal <- ExperimentSubset:::.internalAssay(subsets[[subsetName]])
+  colData(internal)[[name]] <- value
+  subsets[[subsetName]] <- ExperimentSubset:::.copySubset(
+    subsets[[subsetName]], internalAssay = internal
+  )
+  ExperimentSubset:::`.subsets<-`(es, subsets)
+}
+
+# The three ways to store a subset's colData or rowData
+storeColData <- list(
+  colData = function(es, subsetName, value, unlink = FALSE) {
+    colData(es, subsetName = subsetName, unlink = unlink) <- value
+    es
+  },
+  subsetColData = function(es, subsetName, value, unlink = FALSE) {
+    subsetColData(es, subsetName, unlink = unlink) <- value
+    es
+  },
+  setSubsetExperiment = function(es, subsetName, value, unlink = FALSE) {
+    sub <- getSubsetExperiment(es, subsetName)
+    colData(sub) <- value
+    setSubsetExperiment(es, subsetName, sub, unlink = unlink)
+  }
+)
+storeRowData <- list(
+  rowData = function(es, subsetName, value, unlink = FALSE) {
+    rowData(es, subsetName = subsetName, unlink = unlink) <- value
+    es
+  },
+  subsetRowData = function(es, subsetName, value, unlink = FALSE) {
+    subsetRowData(es, subsetName, unlink = unlink) <- value
+    es
+  },
+  setSubsetExperiment = function(es, subsetName, value, unlink = FALSE) {
+    sub <- getSubsetExperiment(es, subsetName)
+    rowData(sub) <- value
+    setSubsetExperiment(es, subsetName, sub, unlink = unlink)
+  }
+)
+
+test_that("A subset sees every ancestor's columns by default (#50)", {
+  es <- makeLinkedEs()
+  tcells <- colData(es, subsetName = "tcells")
+  expect_equal(colnames(tcells), c("batch", "size", "cluster"))
+  expect_equal(tcells$size, c(2, 7, 3, 9))
+  expect_equal(tcells$cluster, c(6L, 2L, 4L, 1L))
+  expect_equal(rownames(tcells), paste0("cell", c(2, 7, 3, 9)))
+  cd8 <- colData(es, subsetName = "cd8")
+  expect_equal(colnames(cd8), c("batch", "size", "cluster", "score"))
+  expect_equal(cd8$size, c(3, 2, 7))
+  expect_equal(cd8$cluster, c(4L, 6L, 2L))
+  expect_equal(cd8$score, c(0.3, 0.1, 0.2))
+
+  tcellRows <- rowData(es, subsetName = "tcells")
+  expect_equal(colnames(tcellRows), c("symbol", "rank"))
+  expect_equal(tcellRows$symbol, c("F", "C", "E"))
+  expect_equal(tcellRows$rank, c(40, 20, 10))
+  expect_equal(rownames(tcellRows), paste0("gene", c(6, 3, 5)))
+  cd8Rows <- rowData(es, subsetName = "cd8")
+  expect_equal(colnames(cd8Rows), c("symbol", "rank", "marker"))
+  expect_equal(cd8Rows$symbol, c("E", "F"))
+  expect_equal(cd8Rows$rank, c(10, 40))
+  expect_null(rownames(rowData(es, subsetName = "cd8", use.names = FALSE)))
+
+  # every getter agrees
+  expect_identical(subsetColData(es, "cd8"), cd8)
+  expect_identical(subsetRowData(es, "cd8"), cd8Rows)
+  sub <- getSubsetExperiment(es, "cd8")
+  expect_equal(colData(sub), cd8)
+  expect_equal(rowData(sub), cd8Rows)
+
+  # nothing is stored twice
+  expect_equal(storedCols(es, "tcells"), character(0))
+  expect_equal(storedRows(es, "tcells"), character(0))
+  expect_equal(storedCols(es, "cd8"), "score")
+
+  # changes above are seen below
+  es$size <- es$size * 10
+  colData(es, subsetName = "clean")$cluster <- 11:16
+  expect_equal(colData(es, subsetName = "cd8")$size, c(30, 20, 70))
+  expect_equal(colData(es, subsetName = "cd8")$cluster, c(14L, 16L, 12L))
+  es$size <- NULL
+  colData(es, subsetName = "clean")$cluster <- NULL
+  expect_equal(colnames(colData(es, subsetName = "cd8")),
+               c("batch", "score"))
+})
+
+test_that("FALSE gives only a subset's own columns (#50)", {
+  es <- makeLinkedEs()
+  own <- colData(es, subsetName = "cd8", parentColData = FALSE)
+  expect_equal(colnames(own), "score")
+  expect_equal(rownames(own), paste0("cell", c(3, 2, 7)))
+  expect_identical(subsetColData(es, "cd8", parentColData = FALSE), own)
+  ownRows <- rowData(es, subsetName = "cd8", parentRowData = FALSE)
+  expect_equal(colnames(ownRows), "marker")
+  expect_identical(subsetRowData(es, "cd8", parentRowData = FALSE), ownRows)
+  sub <- getSubsetExperiment(es, "cd8", parentData = FALSE)
+  expect_equal(colnames(colData(sub)), "score")
+  expect_equal(colnames(rowData(sub)), "marker")
+  # stored back, the linked columns stay linked
+  expect_no_message(es <- setSubsetExperiment(es, "cd8", sub))
+  expect_equal(colData(es, subsetName = "cd8")$cluster, c(4L, 6L, 2L))
+
+  for (bad in list(NA, NULL, "yes", 1, c(TRUE, FALSE))) {
+    info <- deparse(bad)
+    colMsg <- "'parentColData' must be TRUE or FALSE."
+    rowMsg <- "'parentRowData' must be TRUE or FALSE."
+    expect_error(colData(es, subsetName = "cd8", parentColData = bad),
+                 colMsg, fixed = TRUE, info = info)
+    expect_error(subsetColData(es, "cd8", parentColData = bad),
+                 colMsg, fixed = TRUE, info = info)
+    expect_error(rowData(es, subsetName = "cd8", parentRowData = bad),
+                 rowMsg, fixed = TRUE, info = info)
+    expect_error(subsetRowData(es, "cd8", parentRowData = bad),
+                 rowMsg, fixed = TRUE, info = info)
+    expect_error(getSubsetExperiment(es, "cd8", parentData = bad),
+                 "'parentData' must be TRUE or FALSE.", fixed = TRUE,
+                 info = info)
+  }
+})
+
+test_that("A nearer column hides those further up (#50)", {
+  es <- makeLinkedEs()
+  suppressMessages(
+    colData(es, subsetName = "clean", unlink = TRUE)$size <- 101:106
+  )
+  expect_no_message(tcells <- colData(es, subsetName = "tcells"))
+  expect_equal(sum(colnames(tcells) == "size"), 1L)
+  expect_equal(tcells$size, c(106L, 102L, 104L, 101L))
+  expect_equal(colData(es, subsetName = "cd8")$size, c(104L, 106L, 102L))
+  # one added above to a name that a subset stores is hidden there
+  es$score <- as.numeric(1:10)
+  expect_equal(colData(es, subsetName = "tcells")$score, c(2, 7, 3, 9))
+  expect_equal(colData(es, subsetName = "cd8")$score, c(0.3, 0.1, 0.2))
+  # and so is one renamed to it
+  colnames(colData(es))[colnames(colData(es)) == "batch"] <- "cluster"
+  expect_equal(colData(es, subsetName = "cd8")$cluster, c(4L, 6L, 2L))
+})
+
+test_that("Unchanged linked columns aren't stored (#50)", {
+  es <- makeLinkedEs()
+  for (way in names(storeColData)) {
+    value <- colData(es, subsetName = "tcells")
+    for (unlink in list(FALSE, TRUE, "cluster")) {
+      expect_no_message(
+        out <- storeColData[[way]](es, "tcells", value, unlink)
+      )
+      expect_equal(storedCols(out, "tcells"), character(0), info = way)
+    }
+    # a new column is stored, alone
+    value$new <- 1:4
+    expect_no_message(out <- storeColData[[way]](es, "tcells", value))
+    expect_equal(storedCols(out, "tcells"), "new", info = way)
+    expect_equal(colData(out, subsetName = "tcells")$new, 1:4, info = way)
+    # a linked column missing from the value stays linked
+    value$cluster <- NULL
+    expect_no_message(out <- storeColData[[way]](es, "tcells", value))
+    expect_equal(colData(out, subsetName = "tcells")$cluster,
+                 c(6L, 2L, 4L, 1L), info = way)
+  }
+  for (way in names(storeRowData)) {
+    value <- rowData(es, subsetName = "tcells")
+    for (unlink in list(FALSE, TRUE, "rank")) {
+      expect_no_message(
+        out <- storeRowData[[way]](es, "tcells", value, unlink)
+      )
+      expect_equal(storedRows(out, "tcells"), character(0), info = way)
+    }
+    value$new <- 1:3
+    value$rank <- NULL
+    expect_no_message(out <- storeRowData[[way]](es, "tcells", value))
+    expect_equal(storedRows(out, "tcells"), "new", info = way)
+    expect_equal(rowData(out, subsetName = "tcells")$rank, c(40, 20, 10),
+                 info = way)
+  }
+  # the subset's own columns are replaced without unlink
+  colData(es, subsetName = "cd8")$score <- 7:9
+  expect_equal(colData(es, subsetName = "cd8")$score, 7:9)
+})
+
+test_that("A changed linked colData column needs unlink (#50)", {
+  es <- makeLinkedEs()
+  clusterMsg <- paste0(
+    "'cluster' in subset 'tcells' is linked to the colData of subset ",
+    "'clean'. Set unlink = TRUE or unlink = \"cluster\" to store a ",
+    "separate 'cluster' computed on the cells of 'tcells'."
+  )
+  bothMsg <- paste0(
+    "'size' in subset 'tcells' is linked to the colData of the main object ",
+    "and 'cluster' to the colData of subset 'clean'. Set unlink = TRUE or ",
+    "unlink = c(\"size\", \"cluster\") to store separate 'size' and ",
+    "'cluster' computed on the cells of 'tcells'."
+  )
+  for (way in names(storeColData)) {
+    store <- storeColData[[way]]
+    value <- colData(es, subsetName = "tcells")
+    value$cluster <- 21:24
+    expect_error(store(es, "tcells", value), clusterMsg, fixed = TRUE)
+    expect_error(store(es, "tcells", value, unlink = "size"),
+                 "unlink = c(\"size\", \"cluster\")", fixed = TRUE)
+    for (unlink in list(TRUE, "cluster")) {
+      messages <- capture_messages(
+        out <- store(es, "tcells", value, unlink = unlink)
+      )
+      expect_equal(messages, paste0(
+        "Subset 'tcells' now stores its own 'cluster', unlinked from the ",
+        "colData of subset 'clean'.\n"
+      ), info = way)
+      expect_equal(storedCols(out, "tcells"), "cluster", info = way)
+      expect_equal(colData(out, subsetName = "tcells")$cluster, 21:24)
+      # clean keeps its own, and the subset below sees the new one
+      expect_equal(colData(out, subsetName = "clean")$cluster, 1:6)
+      expect_equal(colData(out, subsetName = "cd8")$cluster,
+                   c(23L, 21L, 22L))
+    }
+    value$size <- value$size + 1
+    expect_error(store(es, "tcells", value), bothMsg, fixed = TRUE)
+  }
+
+  # added to with $<-, as users do
+  expect_error(colData(es, subsetName = "tcells")$cluster <- 1:4,
+               clusterMsg, fixed = TRUE)
+  suppressMessages(
+    colData(es, subsetName = "tcells", unlink = TRUE)$cluster <- 21:24
+  )
+  expect_equal(colData(es, subsetName = "tcells")$cluster, 21:24)
+  # now the subset's own, so unlink isn't needed again
+  expect_no_message(colData(es, subsetName = "tcells")$cluster <- 31:34)
+  expect_equal(colData(es, subsetName = "tcells")$cluster, 31:34)
+  # removing it links clean's again
+  colData(es, subsetName = "tcells")$cluster <- NULL
+  expect_equal(colData(es, subsetName = "tcells")$cluster,
+               c(6L, 2L, 4L, 1L))
+  # removing a linked one does nothing, and so does NULL for all of them
+  expect_no_message(colData(es, subsetName = "tcells")$cluster <- NULL)
+  expect_no_message(colData(es, subsetName = "tcells") <- NULL)
+  expect_equal(colData(es, subsetName = "tcells")$cluster,
+               c(6L, 2L, 4L, 1L))
+})
+
+test_that("A changed linked rowData column needs unlink (#50)", {
+  es <- makeLinkedEs()
+  for (way in names(storeRowData)) {
+    store <- storeRowData[[way]]
+    value <- rowData(es, subsetName = "tcells")
+    value$rank <- c(1, 2, 3)
+    expect_error(store(es, "tcells", value), paste0(
+      "'rank' in subset 'tcells' is linked to the rowData of subset ",
+      "'clean'. Set unlink = TRUE or unlink = \"rank\" to store a separate ",
+      "'rank' computed on the cells of 'tcells'."
+    ), fixed = TRUE)
+    for (unlink in list(TRUE, "rank")) {
+      messages <- capture_messages(
+        out <- store(es, "tcells", value, unlink = unlink)
+      )
+      expect_equal(messages, paste0(
+        "Subset 'tcells' now stores its own 'rank', unlinked from the ",
+        "rowData of subset 'clean'.\n"
+      ), info = way)
+      expect_equal(storedRows(out, "tcells"), "rank", info = way)
+      expect_equal(rowData(out, subsetName = "tcells")$rank, c(1, 2, 3))
+      expect_equal(rowData(out, subsetName = "cd8")$rank, c(3, 1))
+      expect_equal(rowData(out, subsetName = "clean")$rank,
+                   c(10, 20, 30, 40))
+    }
+  }
+  expect_error(
+    rowData(es, subsetName = "tcells")$symbol <- letters[1:3],
+    "'symbol' in subset 'tcells' is linked to the rowData of the main object.",
+    fixed = TRUE
+  )
+  suppressMessages(
+    rowData(es, subsetName = "tcells", unlink = TRUE)$rank <- c(1, 2, 3)
+  )
+  rowData(es, subsetName = "tcells")$rank <- NULL
+  expect_equal(rowData(es, subsetName = "tcells")$rank, c(40, 20, 10))
+})
+
+test_that("unlink of the colData and rowData setters is checked (#50)", {
+  es <- makeLinkedEs()
+  own <- DataFrame(new = 1:4)
+  ownRows <- DataFrame(new = 1:3)
+  needsSubset <- "'unlink' only applies when storing in a subset."
+  expect_error(colData(es, unlink = TRUE) <- colData(es), needsSubset,
+               fixed = TRUE)
+  expect_error(colData(es, unlink = TRUE) <- NULL, needsSubset,
+               fixed = TRUE)
+  expect_error(rowData(es, unlink = "symbol") <- rowData(es), needsSubset,
+               fixed = TRUE)
+  # FALSE, the default, is allowed, as for altExp<-
+  before <- es
+  colData(es, unlink = FALSE) <- colData(es)
+  rowData(es, unlink = FALSE) <- rowData(es)
+  expect_equal(es, before)
+  msg <- "'unlink' must be TRUE, FALSE or a character vector of column names"
+  for (bad in list(NA, 1, c(TRUE, FALSE), NA_character_, "")) {
+    expect_error(colData(es, subsetName = "tcells", unlink = bad) <- own,
+                 msg, fixed = TRUE)
+    expect_error(subsetColData(es, "tcells", unlink = bad) <- own,
+                 msg, fixed = TRUE)
+    expect_error(rowData(es, subsetName = "tcells", unlink = bad) <- ownRows,
+                 msg, fixed = TRUE)
+    expect_error(subsetRowData(es, "tcells", unlink = bad) <- ownRows,
+                 msg, fixed = TRUE)
+  }
+})
+
+test_that("One error names every changed assay and column (#50)", {
+  # "detected" in the assays, rowData and colData, as QC tools name it
+  es <- makeLinkedEs()
+  assay(es, "detected") <- (assay(es, "counts") > 5) + 0
+  es$detected <- 1:10
+  rowData(es)$detected <- 1:6
+  sub <- getSubsetExperiment(es, "tcells")
+  assay(sub, "counts") <- assay(sub, "counts") + 1
+  assay(sub, "detected") <- assay(sub, "detected") + 1
+  sub$detected <- 11:14
+  rowData(sub)$detected <- 11:13
+  sub$cluster <- 21:24
+  sub$new <- 1:4
+  before <- es
+  expect_error(es <- setSubsetExperiment(es, "tcells", sub), paste0(
+    "'counts' in subset 'tcells' is linked to the main assay 'counts', ",
+    "'detected' to the main assay 'detected', 'detected' to the rowData of ",
+    "the main object, 'detected' to the colData of the main object and ",
+    "'cluster' to the colData of subset 'clean'. Set unlink = TRUE or ",
+    "unlink = c(\"counts\", \"detected\", \"cluster\") to store separate ",
+    "'counts', 'detected' and 'cluster' computed on the cells of 'tcells'."
+  ), fixed = TRUE)
+  expect_identical(es, before)
+  expect_error(
+    setSubsetExperiment(es, "tcells", sub, unlink = c("counts", "detected")),
+    "^'cluster' in subset 'tcells' is linked to the colData of subset"
+  )
+  # a name applies to an assay, a rowData and a colData column alike
+  messages <- capture_messages(
+    es <- setSubsetExperiment(es, "tcells", sub,
+                              unlink = c("counts", "detected", "cluster"))
+  )
+  expect_equal(messages, paste0(
+    "Subset 'tcells' now stores its own '",
+    c("counts', unlinked from the main assay 'counts'",
+      "detected', unlinked from the main assay 'detected'",
+      "detected', unlinked from the rowData of the main object",
+      "detected', unlinked from the colData of the main object",
+      "cluster', unlinked from the colData of subset 'clean'"), ".\n"
+  ))
+  expect_equal(storedCols(es, "tcells"), c("detected", "cluster", "new"))
+  expect_equal(storedRows(es, "tcells"), "detected")
+  expect_equal(colData(es, subsetName = "tcells")$detected, 11:14)
+  expect_equal(rowData(es, subsetName = "tcells")$detected, 11:13)
+  # one name for two changed columns
+  sub <- getSubsetExperiment(es, "clean")
+  sub$detected <- 11:16
+  rowData(sub)$detected <- 11:14
+  expect_error(setSubsetExperiment(es, "clean", sub), paste0(
+    "Set unlink = TRUE or unlink = \"detected\" to store separate ",
+    "'detected' computed"
+  ), fixed = TRUE)
+})
+
+# m as a DelayedMatrix, as combineCols() returns assays
+makeDelayed <- function(m) {
+  parts <- lapply(list(1, -1), function(cols) {
+    SummarizedExperiment(list(m = m[, cols, drop = FALSE]))
+  })
+  out <- assay(combineCols(parts[[1]], parts[[2]], use.names = FALSE), "m")
+  stopifnot(methods::is(out, "DelayedMatrix"))
+  out
+}
+
+test_that("Linked columns of every type are compared by value (#50)", {
+  for (named in c(TRUE, FALSE)) {
+    es <- makeLinkedEs(named)
+    cells <- if (named) colnames(es) else NULL
+    main <- colData(es)
+    main$ints <- 1:10
+    main$text <- letters[1:10]
+    main$runs <- S4Vectors::Rle(rep(1:2, each = 5))
+    main$pca <- matrix(as.numeric(1:20), nrow = 10,
+                       dimnames = list(cells, c("PC1", "PC2")))
+    main$plain <- matrix(1:20, nrow = 10)
+    main$items <- lapply(1:10, seq_len)
+    main$nested <- DataFrame(a = 1:10, b = letters[1:10], row.names = cells)
+    main$day <- as.Date("2026-01-01") + 1:10
+    main$group <- factor(rep(c("x", "y"), 5))
+    colData(es) <- main
+    types <- c("ints", "text", "runs", "pca", "plain", "items", "nested",
+               "day", "group")
+    value <- colData(es, subsetName = "tcells")
+    expect_equal(value$pca[, "PC1"], main$pca[c(2, 7, 3, 9), "PC1"])
+    expect_equal(value$nested$b, c("b", "g", "c", "i"))
+    expect_equal(value$items, lapply(c(2, 7, 3, 9), seq_len))
+
+    # read and written back
+    expect_no_message(colData(es, subsetName = "tcells") <- value)
+    expect_equal(storedCols(es, "tcells"), character(0))
+    # the same values with other names or in another form
+    same <- value
+    same$ints <- c(p = 2, q = 7, r = 3, s = 9)
+    same$text <- c(p = "b", q = "g", r = "c", s = "i")
+    same$runs <- as.vector(value$runs)
+    same$size <- S4Vectors::Rle(value$size)
+    rownames(same$pca) <- paste0("other", 1:4)
+    rownames(same$plain) <- paste0("other", 1:4)
+    names(same$items) <- paste0("other", 1:4)
+    rownames(same$nested) <- paste0("other", 1:4)
+    names(same$group) <- paste0("other", 1:4)
+    expect_no_message(colData(es, subsetName = "tcells") <- same)
+    expect_equal(storedCols(es, "tcells"), character(0))
+
+    # other values, for each type
+    changed <- list(
+      ints = c(2L, 7L, 3L, NA), text = c("b", "g", "c", "z"),
+      runs = S4Vectors::Rle(5:8), pca = value$pca + 1,
+      plain = value$plain + 1L, items = as.list(1:4),
+      nested = DataFrame(a = 1:4, b = letters[1:4]),
+      day = value$day + 1, group = factor(rep("x", 4))
+    )
+    expect_named(changed, types)
+    for (type in types) {
+      other <- value
+      other[[type]] <- changed[[type]]
+      expect_error(colData(es, subsetName = "tcells") <- other,
+                   paste0("'", type, "' in subset 'tcells' is linked to"),
+                   fixed = TRUE)
+      out <- es
+      suppressMessages(
+        colData(out, subsetName = "tcells", unlink = type) <- other
+      )
+      expect_equal(storedCols(out, "tcells"), type)
+    }
+    # a conversion that would otherwise be dropped with no message
+    other <- value
+    other$text <- factor(value$text)
+    expect_error(colData(es, subsetName = "tcells") <- other,
+                 "'text' in subset 'tcells' is linked to", fixed = TRUE)
+    other <- value
+    other$group <- as.character(value$group)
+    expect_error(colData(es, subsetName = "tcells") <- other,
+                 "'group' in subset 'tcells' is linked to", fixed = TRUE)
+    for (type in c("character", "logical")) {
+      other <- value
+      other$plain[] <- 1L
+      colData(es)$plain[] <- 1L
+      storage.mode(other$plain) <- type
+      expect_error(colData(es, subsetName = "tcells") <- other,
+                   "'plain' in subset 'tcells' is linked to", fixed = TRUE)
+    }
+    # NaN and NA differ in a matrix, as in a vector
+    colData(es)$pca[2, 1] <- NaN
+    other <- colData(es, subsetName = "tcells")
+    expect_no_message(colData(es, subsetName = "tcells") <- other)
+    other$pca[1, 1] <- NA
+    expect_error(colData(es, subsetName = "tcells") <- other,
+                 "'pca' in subset 'tcells' is linked to", fixed = TRUE)
+    # a sparse matrix
+    colData(es)$sparse <- Matrix::Matrix(diag(10), sparse = TRUE)
+    other <- colData(es, subsetName = "tcells")
+    expect_no_message(colData(es, subsetName = "tcells") <- other)
+    other$sparse <- other$sparse > 0
+    expect_error(colData(es, subsetName = "tcells") <- other,
+                 "'sparse' in subset 'tcells' is linked to", fixed = TRUE)
+    # a delayed matrix: integers and doubles of the same value are equal
+    colData(es)$delayed <- makeDelayed(matrix(1:20, nrow = 10))
+    other <- colData(es, subsetName = "tcells")
+    other$delayed <- other$delayed * 1
+    expect_type(as.matrix(other$delayed), "double")
+    expect_no_message(colData(es, subsetName = "tcells") <- other)
+    expect_equal(storedCols(es, "tcells"), character(0))
+    other$delayed <- other$delayed + 1
+    expect_error(colData(es, subsetName = "tcells") <- other,
+                 "'delayed' in subset 'tcells' is linked to", fixed = TRUE)
+    # the mark of I() isn't a change
+    other <- colData(es, subsetName = "tcells")
+    other$text <- structure(other$text, class = "AsIs")
+    expect_no_message(colData(es, subsetName = "tcells") <- other)
+    expect_equal(storedCols(es, "tcells"), character(0))
+    value <- colData(es, subsetName = "tcells")
+    # matrix or nested columns under other names are other columns
+    other <- value
+    colnames(other$pca) <- c("UMAP1", "UMAP2")
+    expect_error(colData(es, subsetName = "tcells") <- other,
+                 "'pca' in subset 'tcells' is linked to", fixed = TRUE)
+  }
+})
+
+test_that("Metadata of linked rowData and colData isn't stored (#50)", {
+  es <- makeLinkedEs()
+  main <- colData(es)
+  mcols(main) <- DataFrame(source = c("lab", "QC"))
+  metadata(main) <- list(note = "main")
+  colData(es) <- main
+  value <- colData(es, subsetName = "tcells")
+  expect_equal(mcols(value)$source, c("lab", "QC", NA))
+  value$new <- 1:4
+  mcols(value)$source[1] <- "changed"
+  expect_no_message(colData(es, subsetName = "tcells") <- value)
+  expect_equal(mcols(colData(es, subsetName = "tcells"))$source,
+               c("lab", "QC", NA, NA))
+  stored <- colData(storedObject(es, "tcells"))
+  expect_equal(colnames(stored), "new")
+  # neither the linked columns' metadata nor the main colData's own
+  expect_null(mcols(stored))
+  expect_equal(metadata(stored), list())
+  # nor metadata that is a list
+  main <- colData(es)
+  mcols(main)$tags <- list("a", c("b", "c"))
+  colData(es) <- main
+  colData(es, subsetName = "tcells") <- colData(es, subsetName = "tcells")
+  expect_null(mcols(colData(storedObject(es, "tcells"))))
+  # a subset's own column keeps its metadata, and its colData too
+  value <- colData(es, subsetName = "tcells")
+  mcols(value)$source[4] <- "tool"
+  metadata(value) <- list(note = "tcells")
+  colData(es, subsetName = "tcells") <- value
+  expect_equal(mcols(colData(es, subsetName = "tcells"))$source,
+               c("lab", "QC", NA, "tool"))
+  expect_equal(metadata(colData(es, subsetName = "tcells")),
+               list(note = "tcells"))
+})
+
+test_that("Columns that share a name are compared as a group (#50)", {
+  es <- makeLinkedEs()
+  colData(es) <- cbind(DataFrame(score = as.numeric(1:10)),
+                       DataFrame(score = as.numeric(11:20)))
+  value <- colData(es, subsetName = "tcells")
+  expect_equal(colnames(value), c("score", "score", "cluster"))
+  expect_equal(value[[2]], c(12, 17, 13, 19))
+  expect_no_message(colData(es, subsetName = "tcells") <- value)
+  expect_equal(storedCols(es, "tcells"), character(0))
+  value[[2]] <- value[[2]] + 1
+  expect_error(colData(es, subsetName = "tcells") <- value,
+               "'score' in subset 'tcells' is linked to", fixed = TRUE)
+  suppressMessages(
+    colData(es, subsetName = "tcells", unlink = TRUE) <- value
+  )
+  expect_equal(storedCols(es, "tcells"), c("score", "score"))
+  # the subset's own hides both
+  expect_equal(colnames(colData(es, subsetName = "cd8")), c("cluster", "score"))
+})
+
+test_that("A value read before a change above is compared again (#50)", {
+  es <- makeLinkedEs()
+  value <- colData(es, subsetName = "tcells")
+  es$size <- es$size + 1
+  expect_error(colData(es, subsetName = "tcells") <- value,
+               "'size' in subset 'tcells' is linked to", fixed = TRUE)
+  # stored as new once the column above is gone
+  es$size <- NULL
+  expect_no_message(colData(es, subsetName = "tcells") <- value)
+  expect_equal(storedCols(es, "tcells"), "size")
+})
+
+test_that("An altExp subset's rowData links to the altExp's (#50)", {
+  es <- makeAdtEs()
+  rowData(es)$symbol <- paste0("s", 1:10)
+  rowData(es, subsetName = "clean")$rank <- 1:10
+  colData(es, subsetName = "clean")$cluster <- 1:12
+  # made from the main object's altExp
+  es <- createSubset(es, "adt", rows = c(4, 1), cols = c(5, 2),
+                     altExp = "ADT")
+  rows <- rowData(es, subsetName = "adt")
+  expect_equal(colnames(rows), "isotype")
+  expect_equal(rows$isotype, c(TRUE, FALSE))
+  expect_equal(colnames(colData(es, subsetName = "adt")), "batch")
+  expect_error(rowData(es, subsetName = "adt")$isotype <- c(TRUE, TRUE),
+               paste0("'isotype' in subset 'adt' is linked to the rowData ",
+                      "of the main altExp 'ADT'."), fixed = TRUE)
+
+  # made from clean's view, which stores rowData of its own
+  cleanAdt <- altExp(es, "ADT", subsetName = "clean")
+  rowData(cleanAdt)$target <- c("cd3", "cd4", "cd8", "none")
+  altExp(es, "ADT", subsetName = "clean") <- cleanAdt
+  es <- createSubset(es, "proteins", rows = c(4, 2, 1), cols = 6:3,
+                     parentAssay = "clean/clr", altExp = "ADT")
+  rowData(es, subsetName = "proteins")$panel <- 1:3
+  es <- createSubset(es, "few", rows = c(3, 1), cols = 2:1,
+                     parentAssay = "proteins")
+  rows <- rowData(es, subsetName = "few")
+  expect_equal(colnames(rows), c("isotype", "target", "panel"))
+  expect_equal(rows$target, c("cd3", "none"))
+  expect_equal(rows$panel, c(3L, 1L))
+  expect_equal(rownames(rows), c("CD3", "Isotype"))
+  # its cells are the main object's, through clean
+  cols <- colData(es, subsetName = "few")
+  expect_equal(colnames(cols), c("batch", "cluster"))
+  expect_equal(cols$cluster, c(5L, 6L))
+  expect_equal(cols$batch, es$batch[c(7, 8)])
+  expect_error(rowData(es, subsetName = "few")$target <- c("a", "b"),
+               paste0("'target' in subset 'few' is linked to the rowData ",
+                      "of altExp 'ADT' of subset 'clean'."), fixed = TRUE)
+  expect_error(rowData(es, subsetName = "few")$panel <- c(9L, 9L),
+               "is linked to the rowData of subset 'proteins'.",
+               fixed = TRUE)
+  expect_no_message(
+    out <- setSubsetExperiment(es, "few", getSubsetExperiment(es, "few"))
+  )
+  expect_equal(storedRows(out, "few"), character(0))
+  expect_equal(storedCols(out, "few"), character(0))
+  # kept when clean, which stores that altExp's rowData, is removed
+  before <- rowData(es, subsetName = "few")
+  beforeCols <- colData(es, subsetName = "few")
+  messages <- capture_messages(
+    es <- removeSubset(es, "clean", dependents = "keep")
+  )
+  expect_true(paste0("Subset 'proteins' now stores its own rowData column ",
+                     "'target'.\n") %in% messages)
+  expect_true(paste0("Subset 'proteins' now stores its own colData column ",
+                     "'cluster'.\n") %in% messages)
+  expect_equal(storedRows(es, "proteins"), c("target", "panel"))
+  expect_equal(storedRows(es, "few"), character(0))
+  expect_equal(rowData(es, subsetName = "few"), before)
+  expect_equal(colData(es, subsetName = "few"), beforeCols)
+})
+
+test_that("A subset's sample_id is always the main object's (#50)", {
+  es <- ExperimentSubset(makeImageSpe())
+  es$size <- as.numeric(1:6)
+  es <- createSubset(es, "s1", cols = 5:2)
+  es <- createSubset(es, "s2", cols = c(3, 1), parentAssay = "s1")
+  colData(es, subsetName = "s1")$cluster <- 1:4
+  expect_equal(colnames(colData(es, subsetName = "s2")),
+               c("sample_id", "size", "cluster"))
+  # also once the main object's differ from the stored copies
+  es$sample_id <- rep(c("B", "A"), each = 3)
+  for (parentColData in c(TRUE, FALSE)) {
+    s1 <- colData(es, subsetName = "s1", parentColData = parentColData)
+    s2 <- colData(es, subsetName = "s2", parentColData = parentColData)
+    expect_equal(s1$sample_id, c("A", "A", "B", "B"))
+    expect_equal(s2$sample_id, c("B", "A"))
+    # written back, with a new column
+    s2$new <- 1:2
+    expect_no_message(colData(es, subsetName = "s2") <- s2)
+    expect_equal(
+      colnames(colData(es, subsetName = "s2", parentColData = FALSE)),
+      c("sample_id", "new")
+    )
+    sub <- getSubsetExperiment(es, "s2", parentData = parentColData)
+    expect_equal(sub$sample_id, c("B", "A"))
+    expect_no_message(es <- setSubsetExperiment(es, "s2", sub))
+  }
+  # it can't be changed, even with unlink
+  before <- es
+  msg <- paste0("'sample_id' of subset 's2' is always the main object's, so ",
+                "it can't be changed in a subset. Change it with ",
+                "colData(x)$sample_id.")
+  for (unlink in list(FALSE, TRUE, "sample_id")) {
+    expect_error(
+      colData(es, subsetName = "s2", unlink = unlink)$sample_id <- "C",
+      msg, fixed = TRUE
+    )
+    sub <- getSubsetExperiment(es, "s2")
+    sub$sample_id <- c("C", "D")
+    expect_error(setSubsetExperiment(es, "s2", sub, unlink = unlink), msg,
+                 fixed = TRUE)
+  }
+  expect_identical(es, before)
+  # NULL removes the other columns
+  colData(es, subsetName = "s2") <- NULL
+  own <- colData(es, subsetName = "s2", parentColData = FALSE)
+  expect_equal(colnames(own), "sample_id")
+  expect_equal(own$sample_id, c("B", "A"))
+  # kept subsets go on reading the main object's
+  suppressMessages(es <- removeSubset(es, "s1", dependents = "keep"))
+  expect_equal(colData(es, subsetName = "s2")$sample_id, c("B", "A"))
+  expect_equal(colData(es, subsetName = "s2")$cluster, c(3L, 1L))
+
+  # a subset made from an altExp has the altExp's, or none
+  adt <- makeAdtSpatial()
+  adt <- createSubset(adt, "spots", cols = 5:2)
+  adt <- createSubset(adt, "adt", rows = 1:2, cols = 1:2,
+                      parentAssay = "spots", altExp = "ADT")
+  expect_false("sample_id" %in% colnames(colData(adt, subsetName = "adt")))
+  spe <- makeAdtSpatial(adt = "spe")
+  spe <- createSubset(spe, "spots", cols = 5:2)
+  spe <- createSubset(spe, "adt", rows = 1:2, cols = 1:2,
+                      parentAssay = "spots", altExp = "ADT")
+  altSamples <- altExp(spe, "ADT")$sample_id[5:4]
+  expect_equal(colData(spe, subsetName = "adt")$sample_id, altSamples)
+  expect_no_message(
+    colData(spe, subsetName = "adt") <- colData(spe, subsetName = "adt")
+  )
+})
+
+test_that("Kept subsets store columns seen from removed ones (#50)", {
+  es <- makeLinkedEs()
+  # hides the main object's, with the same values and with others
+  suppressMessages(
+    colData(es, subsetName = "clean", unlink = TRUE)$size <- 101:106
+  )
+  es <- storeSavedColumn(es, "clean", "batch", es$batch[c(9, 7, 5, 3, 1, 2)])
+  tcells <- getSubsetExperiment(es, "tcells")
+  cd8 <- getSubsetExperiment(es, "cd8")
+  messages <- capture_messages(
+    kept <- removeSubset(es, "clean", dependents = "keep")
+  )
+  expect_equal(messages, c(
+    "Subset 'tcells' now stores its own rowData column 'rank'.\n",
+    "Subset 'tcells' now stores its own colData columns 'size' and 'cluster'.\n"
+  ))
+  # a column with the main object's values is linked to it instead
+  expect_equal(storedCols(kept, "tcells"), c("size", "cluster"))
+  expect_equal(storedRows(kept, "tcells"), "rank")
+  expect_equal(storedCols(kept, "cd8"), "score")
+  columns <- c("batch", "size", "cluster")
+  expect_equal(colData(kept, subsetName = "tcells")[, columns],
+               colData(tcells)[, columns])
+  expect_equal(rowData(kept, subsetName = "tcells"), rowData(tcells))
+  expect_equal(colData(kept, subsetName = "cd8")[, c(columns, "score")],
+               colData(cd8)[, c(columns, "score")])
+  expect_equal(rowData(kept, subsetName = "cd8"), rowData(cd8))
+
+  # two removed at once
+  colData(es, subsetName = "tcells")$type <- letters[1:4]
+  cd8 <- colData(es, subsetName = "cd8")
+  messages <- capture_messages(
+    kept <- removeSubset(es, c("tcells", "clean"), dependents = "keep")
+  )
+  expect_false(any(grepl("'tcells'", messages)))
+  expect_setequal(storedCols(kept, "cd8"),
+                  c("score", "size", "cluster", "type"))
+  expect_equal(colData(kept, subsetName = "cd8")[, colnames(cd8)], cd8)
+  expect_equal(subsetNames(kept), "cd8")
+
+  # a subset's own column isn't replaced by the removed one's
+  suppressMessages(
+    colData(es, subsetName = "tcells", unlink = TRUE)$cluster <- 21:24
+  )
+  suppressMessages(es <- removeSubset(es, "clean", dependents = "keep"))
+  expect_equal(colData(es, subsetName = "tcells")$cluster, 21:24)
+})
+
+test_that("Combining and [ keep linked columns on the right cells (#50)", {
+  # every subset's linked columns, checked by cell and gene name
+  expectLinked <- function(es, n) {
+    expect_length(subsetNames(es), n)
+    for (name in subsetNames(es)) {
+      expect_equal(colData(es, subsetName = name)$cell,
+                   subsetColnames(es, name), info = name)
+      expect_equal(rowData(es, subsetName = name)$gene,
+                   subsetRownames(es, name), info = name)
+    }
+    # clean's column, two levels below
+    cd8 <- colData(es, subsetName = "cd8")
+    expect_equal(cd8$cluster, c(4L, 6L, 2L))
+  }
+  makeMarkedEs <- function(...) {
+    es <- makeLinkedEs(...)
+    es$cell <- colnames(es)
+    rowData(es)$gene <- rownames(es)
+    es
+  }
+  es <- makeMarkedEs()
+  moreCells <- makeMarkedEs(cells = 11:20, suffix = "2")
+  moreGenes <- makeMarkedEs(genes = 7:12, suffix = "2")
+  expectLinked(es, 3)
+  expectLinked(es[c(6, 5, 3), c(9, 2, 3, 7)], 3)
+  expectLinked(cbind(es, moreCells), 6)
+  expectLinked(rbind(es, moreGenes), 6)
+  expectLinked(combineCols(es, moreCells), 6)
+  expectLinked(combineRows(es, moreGenes), 6)
+})
+
+test_that("Copies of columns in saved objects stay the subset's own (#50)", {
+  es <- makeLinkedEs()
+  es <- storeSavedColumn(es, "tcells", "batch", es$batch[c(2, 7, 3, 9)])
+  es <- storeSavedColumn(es, "tcells", "size", c(5, 5, 5, 5))
+  file <- tempfile(fileext = ".rds")
+  on.exit(unlink(file))
+  saveRDS(es, file)
+  es <- readRDS(file)
+  tcells <- colData(es, subsetName = "tcells")
+  expect_equal(colnames(tcells), c("cluster", "batch", "size"))
+  expect_equal(tcells$size, c(5, 5, 5, 5))
+  # written back, they are still stored, without unlink
+  tcells$size <- 1:4
+  expect_no_message(colData(es, subsetName = "tcells") <- tcells)
+  expect_equal(storedCols(es, "tcells"), c("batch", "size"))
+  # NULL links one again
+  colData(es, subsetName = "tcells")$size <- NULL
+  expect_equal(colData(es, subsetName = "tcells")$size, c(2, 7, 3, 9))
+})
+
+test_that("Linked columns follow the names a subset was given (#50)", {
+  es <- makeLinkedEs()
+  subsetColnames(es, "tcells") <- paste0("t", 1:4)
+  subsetRownames(es, "tcells") <- paste0("g", 1:3)
+  tcells <- colData(es, subsetName = "tcells")
+  expect_equal(rownames(tcells), paste0("t", 1:4))
+  expect_equal(tcells$cluster, c(6L, 2L, 4L, 1L))
+  expect_equal(rownames(rowData(es, subsetName = "tcells")),
+               paste0("g", 1:3))
+  tcells$new <- 1:4
+  expect_no_message(colData(es, subsetName = "tcells") <- tcells)
+  expect_equal(storedCols(es, "tcells"), "new")
+  expect_equal(subsetColnames(es, "tcells"), paste0("t", 1:4))
+})
+
+test_that(".columnOwners() names who stores each column (#50)", {
+  columnOwners <- ExperimentSubset:::.columnOwners
+  es <- makeLinkedEs()
+  expect_equal(columnOwners(es, "cd8", "colData"),
+               c(batch = "", size = "", cluster = "clean", score = "cd8"))
+  expect_equal(columnOwners(es, "cd8", "rowData"),
+               c(symbol = "", rank = "clean", marker = "cd8"))
+})
+
+test_that("A recycled rowData value needs unlink for linked columns (#50)", {
+  # rowData<- repeats a value whose rows divide the subset's
+  es <- makeLinkedEs()
+  es <- createSubset(es, "four", rows = 1:4, parentAssay = "counts")
+  for (symbol in list("x", c("x", "y"))) {
+    expect_error(
+      rowData(es, subsetName = "four") <- DataFrame(symbol = symbol),
+      "'symbol' in subset 'four' is linked to the rowData of the main object.",
+      fixed = TRUE
+    )
+    suppressMessages(
+      rowData(es, subsetName = "four", unlink = TRUE) <-
+        DataFrame(symbol = symbol)
+    )
+    expect_equal(rowData(es, subsetName = "four")$symbol,
+                 rep_len(symbol, 4))
+    rowData(es, subsetName = "four") <- NULL
+  }
+  # a new column is repeated without unlink
+  expect_no_message(
+    rowData(es, subsetName = "four") <- DataFrame(new = c("a", "b"))
+  )
+  expect_equal(rowData(es, subsetName = "four")$new, c("a", "b", "a", "b"))
+  expect_equal(subsetRownames(es, "four"), paste0("gene", 1:4))
+})
+
+test_that("Linked sequence columns are compared by their sequences (#50)", {
+  # identical() doesn't look at the sequences of a DNAStringSet, which are
+  # behind an external pointer
+  es <- makeLinkedEs()
+  rowData(es)$probe <- DNAStringSet(c("AAAA", "CCCC", "GGGG", "TTTT",
+                                      "ACGT", "TGCA"))
+  value <- rowData(es, subsetName = "tcells")
+  expect_equal(as.character(value$probe), c("TGCA", "GGGG", "ACGT"))
+  expect_no_message(rowData(es, subsetName = "tcells") <- value)
+  # the same sequences, made again
+  same <- value
+  same$probe <- DNAStringSet(c(a = "TGCA", b = "GGGG", c = "ACGT"))
+  expect_no_message(rowData(es, subsetName = "tcells") <- same)
+  expect_equal(storedRows(es, "tcells"), character(0))
+  # others of the same widths, also inside a list or a nested DataFrame
+  other <- DNAStringSet(c("TGCA", "GGGG", "AAAA"))
+  value$probe <- other
+  expect_error(rowData(es, subsetName = "tcells") <- value,
+               "'probe' in subset 'tcells' is linked to", fixed = TRUE)
+  probes <- rowData(es)$probe
+  rowData(es)$probe <- NULL
+  rowData(es)$items <- lapply(1:6, function(i) probes[i])
+  rowData(es)$nested <- DataFrame(probe = probes)
+  value <- rowData(es, subsetName = "tcells")
+  expect_no_message(rowData(es, subsetName = "tcells") <- value)
+  changed <- value
+  changed$items[[3]] <- DNAStringSet("AAAA")
+  expect_error(rowData(es, subsetName = "tcells") <- changed,
+               "'items' in subset 'tcells' is linked to", fixed = TRUE)
+  changed <- value
+  changed$nested$probe <- other
+  expect_error(rowData(es, subsetName = "tcells") <- changed,
+               "'nested' in subset 'tcells' is linked to", fixed = TRUE)
+})
+
+test_that("Combined spatial objects keep sample_id linked (#50)", {
+  # combineCols() and combineRows() return a class without spatial data,
+  # where a subset's stored copy of sample_id would be its own column
+  makeSpatial <- function(name, spots = 1:6, genes = 1:10) {
+    counts <- matrix(as.numeric(1:60), nrow = 10,
+                     dimnames = list(paste0("gene", genes),
+                                     paste0("spot", spots)))
+    es <- ExperimentSubset(SpatialExperiment(
+      list(counts = counts), sample_id = rep(c("A", "B"), each = 3)
+    ))
+    es$sample_id <- rep(c("C", "D"), each = 3)
+    createSubset(es, name, cols = 5:2)
+  }
+  es <- makeSpatial("s1")
+  es$sample_id <- rep(c("E", "F"), each = 3)
+  es <- createSubset(es, "s2", cols = 1:2, parentAssay = "s1")
+  others <- list(combineCols = makeSpatial("s3", spots = 7:12),
+                 combineRows = makeSpatial("s3", genes = 11:20))
+  others$combineRows$sample_id <- es$sample_id
+  for (combine in names(others)) {
+    out <- match.fun(combine)(es, others[[combine]])
+    expect_false(methods::is(out, "SpatialExperiment"))
+    for (name in subsetNames(out)) {
+      cells <- match(subsetColnames(out, name), colnames(out))
+      expect_equal(colData(out, subsetName = name)$sample_id,
+                   out$sample_id[cells], info = paste(combine, name))
+      expect_equal(storedCols(out, name), character(0))
+    }
+  }
+})
+
+test_that("Changed delayed or SparseArray assays need unlink (#50)", {
+  values <- matrix(as.numeric(c(0, 1, 0, 2, 3, 0, 0, 4, 0, 5, 0, 6)), nrow = 3,
+                   dimnames = list(letters[1:3], LETTERS[1:4]))
+  forms <- list(
+    delayed = makeDelayed,
+    delayedSparse = function(m) makeDelayed(methods::as(m, "CsparseMatrix")),
+    svt = function(m) methods::as(m, "SVT_SparseMatrix"),
+    sparse = function(m) methods::as(m, "CsparseMatrix")
+  )
+  for (form in names(forms)) {
+    es <- ExperimentSubset(SingleCellExperiment(
+      list(counts = forms[[form]](values)),
+      altExps = list(ADT = SummarizedExperiment(
+        list(tags = forms[[form]](values * 2))
+      ))
+    ))
+    es <- createSubset(es, "s", cols = c(4, 2), parentAssay = "counts")
+    value <- getSubsetExperiment(es, "s")
+    if (startsWith(form, "delayed"))
+      expect_s4_class(assay(value, "counts"), "DelayedMatrix")
+    expect_no_message(out <- setSubsetExperiment(es, "s", value))
+    expect_equal(subsetAssayNames(out), subsetAssayNames(es))
+
+    # one value, in the last column
+    changed <- values[, c(4, 2)]
+    changed["b", "B"] <- 9
+    for (other in names(forms)) {
+      assay(value, "counts") <- forms[[other]](changed)
+      expect_error(setSubsetExperiment(es, "s", value),
+                   "'counts' in subset 's' is linked to", fixed = TRUE,
+                   info = paste(form, other))
+      out <- suppressMessages(
+        setSubsetExperiment(es, "s", value, unlink = "counts")
+      )
+      expect_equal(as.matrix(assay(out, "s")), changed,
+                   info = paste(form, other))
+    }
+
+    # the altExp's
+    value <- getSubsetExperiment(es, "s")
+    assay(altExp(value, "ADT"), "tags") <- forms[[form]](changed)
+    expect_error(setSubsetExperiment(es, "s", value), "ADT/tags",
+                 fixed = TRUE, info = form)
+  }
+})
+
+test_that("Delayed matrices are compared block by block (#50)", {
+  a <- matrix(1:12, nrow = 3)
+  b <- a
+  b[3, 4] <- 0L
+  for (size in c(1, 6, 100)) {
+    expect_true(.sameBlocks(makeDelayed(a), makeDelayed(a * 1), size))
+    expect_false(.sameBlocks(makeDelayed(a), makeDelayed(b), size))
+    expect_false(.sameBlocks(makeDelayed(a), makeDelayed(a[, 1:3]), size))
+    expect_true(.sameBlocks(makeDelayed(a)[, 0], makeDelayed(a)[, 0], size))
+    expect_true(.sameBlocks(makeDelayed(a)[0, ], makeDelayed(a)[0, ], size))
+  }
+  cube <- array(1:24, c(2, 3, 4))
+  expect_true(.sameBlocks(cube, cube * 1))
+  expect_false(.sameBlocks(cube, cube + 1))
 })

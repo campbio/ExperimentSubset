@@ -48,7 +48,8 @@
 #'   subset sees every assay of the altExp as its parent does, linked and
 #'   cut to its rows and cells, and stores its own with
 #'   \code{setSubsetAssay()}, with the usual \code{unlink} rules. Its
-#'   rowData with \code{parentRowData = TRUE} is the altExp's, and
+#'   rowData links to the altExp's in the same way, and its colData to that
+#'   of the main object and of the subsets it was made from.
 #'   \code{getSubsetExperiment()} returns an object of the altExp's class.
 #'   Subsets made from it, without \code{altExp}, pick its rows and cells.
 #'   It doesn't see the main object's altExps. A row tree doesn't apply to
@@ -400,11 +401,13 @@ setGeneric(
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} Name of the subset to get
 #'   \code{rowData} from.
-#' @param parentRowData \code{logical(1)} Logical value indicating if parent
-#'   rowData should be combined or not. A subset's own column hides the
-#'   main object's column of the same name, with a message if their values
-#'   differ. Default \code{FALSE}.
+#' @param parentRowData \code{logical(1)} Whether to include the linked
+#'   columns of the main object and of the subsets this one was made from,
+#'   before its own. A column hides those of the same name from further up.
+#'   \code{FALSE} gives only the subset's own columns. Default \code{TRUE}.
 #' @return The \code{rowData} from input object.
+#' @seealso \code{\link{ExperimentSubset-rowData-colData}}, on linked
+#'   columns and how setting them works.
 #' @rdname subsetRowData
 #' @importMethodsFrom SingleCellExperiment rowData
 #' @export
@@ -419,7 +422,7 @@ setGeneric(
 #' subsetRowData(es, "subset1")
 setGeneric(
   name = "subsetRowData",
-  def = function(x, subsetName, parentRowData) {
+  def = function(x, subsetName, parentRowData = TRUE) {
     standardGeneric("subsetRowData")
   },
   signature = "x"
@@ -430,11 +433,13 @@ setGeneric(
 #' @param x \code{ExperimentSubset} Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} Name of the subset to get
 #'   \code{colData} from.
-#' @param parentColData \code{logical(1)} Logical value indicating if parent
-#'   colData should be combined or not. A subset's own column hides the
-#'   main object's column of the same name, with a message if their values
-#'   differ. Default \code{FALSE}.
+#' @param parentColData \code{logical(1)} Whether to include the linked
+#'   columns of the main object and of the subsets this one was made from,
+#'   before its own. A column hides those of the same name from further up.
+#'   \code{FALSE} gives only the subset's own columns. Default \code{TRUE}.
 #' @return The \code{colData} from input object.
+#' @seealso \code{\link{ExperimentSubset-rowData-colData}}, on linked
+#'   columns and how setting them works.
 #' @rdname subsetColData
 #' @importMethodsFrom SingleCellExperiment colData
 #' @export
@@ -449,7 +454,7 @@ setGeneric(
 #' subsetColData(es, "subset1")
 setGeneric(
   name = "subsetColData",
-  def = function(x, subsetName, parentColData) {
+  def = function(x, subsetName, parentColData = TRUE) {
     standardGeneric("subsetColData")
   },
   signature = "x"
@@ -465,13 +470,23 @@ setGeneric(
 #'   \code{colData} columns. Its rownames must be \code{NULL} or the
 #'   subset's column names, in the same order; other rownames are an error.
 #'   Use \code{subsetColnames<-} to rename columns.
+#' @param unlink \code{TRUE}, \code{FALSE} or a character vector of column
+#'   names. Store columns of \code{value} that have the name of a linked
+#'   column but other values: with \code{TRUE}, every such column; with
+#'   names, only those. Any other such column is an error, and nothing is
+#'   stored. A message names each column that is unlinked. To change one
+#'   column, use
+#'   \code{colData(x, subsetName = "name", unlink = TRUE)$column <- values}:
+#'   the same with \code{subsetColData()} is an error, as R also passes
+#'   \code{unlink} to the getter, which doesn't take it. Default
+#'   \code{FALSE}.
 #' @return Input object with \code{colData} stored.
 #' @rdname subsetColData
 #' @importMethodsFrom SingleCellExperiment colData
 #' @export
 setGeneric(
   name = "subsetColData<-",
-  def = function(x, subsetName, value) {
+  def = function(x, subsetName, unlink = FALSE, value) {
     standardGeneric("subsetColData<-")
   },
   signature = "x"
@@ -489,13 +504,23 @@ setGeneric(
 #'   since rows are matched by position. To store a table with other
 #'   rownames, such as gene IDs for rows named by symbol, put its rows in
 #'   the subset's order and set \code{rownames(value) <- NULL} first.
+#' @param unlink \code{TRUE}, \code{FALSE} or a character vector of column
+#'   names. Store columns of \code{value} that have the name of a linked
+#'   column but other values: with \code{TRUE}, every such column; with
+#'   names, only those. Any other such column is an error, and nothing is
+#'   stored. A message names each column that is unlinked. To change one
+#'   column, use
+#'   \code{rowData(x, subsetName = "name", unlink = TRUE)$column <- values}:
+#'   the same with \code{subsetRowData()} is an error, as R also passes
+#'   \code{unlink} to the getter, which doesn't take it. Default
+#'   \code{FALSE}.
 #' @return Input object with \code{rowData} stored.
 #' @rdname subsetRowData
 #' @importMethodsFrom SingleCellExperiment rowData
 #' @export
 setGeneric(
   name = "subsetRowData<-",
-  def = function(x, subsetName, value) {
+  def = function(x, subsetName, unlink = FALSE, value) {
     standardGeneric("subsetRowData<-")
   },
   signature = "x"
@@ -629,17 +654,17 @@ setGeneric(
 #'   \code{setSubsetExperiment}.
 #' @param x Input \code{ExperimentSubset} object.
 #' @param subsetName \code{character(1)} The name of the subset.
-#' @param parentData \code{logical(1)} Include the main object's rowData and
-#'   colData columns for the subset's rows and columns, as with
-#'   \code{parentRowData} and \code{parentColData}. They are marked so that
-#'   \code{setSubsetExperiment} doesn't store copies of them. A subset's own
-#'   column hides the main object's column of the same name, with a message
-#'   if their values differ. Default \code{TRUE}.
+#' @param parentData \code{logical(1)} Include the rowData and colData
+#'   columns linked from the main object and from the subsets this one was
+#'   made from, as with \code{parentRowData} and \code{parentColData} (see
+#'   \code{\link{ExperimentSubset-rowData-colData}}).
+#'   \code{setSubsetExperiment} doesn't store copies of them. Default
+#'   \code{TRUE}.
 #' @return An object of the main object's class with the subset's rows and
 #'   columns and row and column names. Its assays are every assay the subset
 #'   sees, its own and those linked from its parent, under their names, with
 #'   the subset's primary assay first. Its rowData and colData are the
-#'   subset's, after the main object's columns if \code{parentData = TRUE}.
+#'   subset's, after the linked columns if \code{parentData = TRUE}.
 #'   Its altExps are every altExp the subset sees, its own and those linked
 #'   from the main object or a parent subset, cut to its columns (see
 #'   \code{\link{ExperimentSubset-altExp}}). Its reducedDims and metadata
@@ -674,14 +699,16 @@ setGeneric(
 #'   followed by \code{createSubset} instead. Every assay of \code{value},
 #'   and of its altExps, needs a name that is not empty or \code{NA}.
 #' @param unlink \code{TRUE}, \code{FALSE} or a character vector of
-#'   \code{assay} names. Store assays of \code{value} that have the name of
-#'   an assay linked from the subset's parent but different values, as with
-#'   \code{setSubsetAssay}: with \code{TRUE}, every such assay; with a
-#'   character vector, only those it names. An assay of an altExp is named
+#'   \code{assay} and column names. Store assays, and rowData and colData
+#'   columns, of \code{value} that have the name of one linked from the
+#'   subset's parent but different values, as with \code{setSubsetAssay}:
+#'   with \code{TRUE}, every such assay and column; with a character vector,
+#'   only those it names. A name applies to an assay, a rowData column and a
+#'   colData column of that name. An assay of an altExp is named
 #'   \code{"altExpName/assayName"}, such as \code{"ADT/counts"}. Any other
-#'   such assay, of the main object or an altExp, is an error, and nothing
-#'   is stored. A message names each assay that is unlinked.
-#'   Names of assays that are not linked, or unchanged, are ignored, so
+#'   such assay or column is an error, and nothing is stored. A message
+#'   names each one that is unlinked.
+#'   Names that are not linked, or unchanged, are ignored, so
 #'   \code{unlink = "decontXcounts"} stores a changed \code{decontXcounts}
 #'   but stops if \code{counts} was changed too. Default \code{FALSE}.
 #' @param dependents \code{"error"}, \code{"keep"} or \code{"remove"}: what
@@ -690,8 +717,10 @@ setGeneric(
 #'   \code{\link{removeSubset}}. Default \code{"error"}.
 #' @return Updated \code{ExperimentSubset} object. Linked assays that are
 #'   in \code{value} hold the same values as what the subset sees (whatever
-#'   their dimnames, type or class) are not stored, and neither are the main
-#'   object's rowData and colData columns added by \code{getSubsetExperiment}.
+#'   their dimnames, type or class) are not stored, and neither are linked
+#'   rowData and colData columns with the same values (see
+#'   \code{\link{ExperimentSubset-rowData-colData}}). Those missing from
+#'   \code{value} stay linked.
 #'   altExps are stored as \code{altExp<-} stores them (see
 #'   \code{\link{ExperimentSubset-altExp}}): only the assays and data that
 #'   differ from a linked altExp, and a linked altExp missing from
@@ -761,8 +790,9 @@ setGeneric(
 #'       its parent \code{(own copy)}, as for a subset that already stored
 #'       its own copy of what is removed. For \code{removeSubset}, a subset made
 #'       from a removed subset is then made from that subset's parent
-#'       instead, with its own copy of the assays, altExps, spatial
-#'       coordinates and trees it saw from the removed subset; one made with
+#'       instead, with its own copy of the assays, altExps, rowData and
+#'       colData columns, spatial coordinates and trees it saw from the
+#'       removed subset; one made with
 #'       \code{createSubset(altExp =)} from the removed subset's altExp can
 #'       only be kept if its parent's altExp has the same rows. When a
 #'       whole altExp is removed, \code{"keep"} is not
@@ -1159,8 +1189,7 @@ setGeneric(
 #'   are defunct, because \code{spatialData()} and \code{spatialData<-}
 #'   are deprecated in SpatialExperiment, which now keeps these columns in
 #'   \code{colData}. Use \code{subsetColData(x, subsetName)} to get them,
-#'   which returns all of the subset's colData columns, with
-#'   \code{parentColData = TRUE} to include the main object's, and
+#'   which returns all of the colData columns the subset sees, and
 #'   \code{colData(x, subsetName = "name")$column <- values} to add a
 #'   column to a subset. \code{spatialData(x)} without \code{subsetName}
 #'   is SpatialExperiment's method, unchanged.

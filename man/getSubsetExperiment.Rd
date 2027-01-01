@@ -26,19 +26,19 @@ getSubsetExperiment(x, subsetName, parentData = TRUE)
 
 \item{subsetName}{\code{character(1)} The name of the subset.}
 
-\item{parentData}{\code{logical(1)} Include the main object's rowData and
-colData columns for the subset's rows and columns, as with
-\code{parentRowData} and \code{parentColData}. They are marked so that
-\code{setSubsetExperiment} doesn't store copies of them. A subset's own
-column hides the main object's column of the same name, with a message
-if their values differ. Default \code{TRUE}.}
+\item{parentData}{\code{logical(1)} Include the rowData and colData
+columns linked from the main object and from the subsets this one was
+made from, as with \code{parentRowData} and \code{parentColData} (see
+\code{\link{ExperimentSubset-rowData-colData}}).
+\code{setSubsetExperiment} doesn't store copies of them. Default
+\code{TRUE}.}
 }
 \value{
 An object of the main object's class with the subset's rows and
   columns and row and column names. Its assays are every assay the subset
   sees, its own and those linked from its parent, under their names, with
   the subset's primary assay first. Its rowData and colData are the
-  subset's, after the main object's columns if \code{parentData = TRUE}.
+  subset's, after the linked columns if \code{parentData = TRUE}.
   Its altExps are every altExp the subset sees, its own and those linked
   from the main object or a parent subset, cut to its columns (see
   \code{\link{ExperimentSubset-altExp}}). Its reducedDims and metadata

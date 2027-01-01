@@ -33,14 +33,16 @@ followed by \code{createSubset} instead. Every assay of \code{value},
 and of its altExps, needs a name that is not empty or \code{NA}.}
 
 \item{unlink}{\code{TRUE}, \code{FALSE} or a character vector of
-\code{assay} names. Store assays of \code{value} that have the name of
-an assay linked from the subset's parent but different values, as with
-\code{setSubsetAssay}: with \code{TRUE}, every such assay; with a
-character vector, only those it names. An assay of an altExp is named
+\code{assay} and column names. Store assays, and rowData and colData
+columns, of \code{value} that have the name of one linked from the
+subset's parent but different values, as with \code{setSubsetAssay}:
+with \code{TRUE}, every such assay and column; with a character vector,
+only those it names. A name applies to an assay, a rowData column and a
+colData column of that name. An assay of an altExp is named
 \code{"altExpName/assayName"}, such as \code{"ADT/counts"}. Any other
-such assay, of the main object or an altExp, is an error, and nothing
-is stored. A message names each assay that is unlinked.
-Names of assays that are not linked, or unchanged, are ignored, so
+such assay or column is an error, and nothing is stored. A message
+names each one that is unlinked.
+Names that are not linked, or unchanged, are ignored, so
 \code{unlink = "decontXcounts"} stores a changed \code{decontXcounts}
 but stops if \code{counts} was changed too. Default \code{FALSE}.}
 
@@ -52,8 +54,10 @@ has, of the subset or of an altExp it stores. See
 \value{
 Updated \code{ExperimentSubset} object. Linked assays that are
   in \code{value} hold the same values as what the subset sees (whatever
-  their dimnames, type or class) are not stored, and neither are the main
-  object's rowData and colData columns added by \code{getSubsetExperiment}.
+  their dimnames, type or class) are not stored, and neither are linked
+  rowData and colData columns with the same values (see
+  \code{\link{ExperimentSubset-rowData-colData}}). Those missing from
+  \code{value} stay linked.
   altExps are stored as \code{altExp<-} stores them (see
   \code{\link{ExperimentSubset-altExp}}): only the assays and data that
   differ from a linked altExp, and a linked altExp missing from

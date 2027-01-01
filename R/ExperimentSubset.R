@@ -637,31 +637,34 @@ NULL
     colnames(internal) <- colnames(inputMatrix)
   assay(internal, withDimnames = FALSE, subsetAssayName) <- inputMatrix
   .internalAssay(.subsets(x)[[subsetName]]) <- internal
-  if (length(source) > 0 && !quiet)
-    .unlinkMessage(subsetName, subsetAssayName, source)
+  if (!quiet)
+    .unlinkMessages(subsetName, source)
 
   return(x)
 }
 
-# Stops unless unlink is TRUE, FALSE or a character vector of assay names
-.checkUnlink <- function(unlink) {
+# Stops unless unlink is TRUE, FALSE or a character vector of names, which
+# are of what the setter takes: "assay names", "column names" or both
+.checkUnlink <- function(unlink, what = "assay names") {
   validLogical <- is.logical(unlink) && length(unlink) == 1 && !is.na(unlink)
   validNames <- is.character(unlink) && !anyNA(unlink) && all(nzchar(unlink))
   if (!validLogical && !validNames)
-    stop("'unlink' must be TRUE, FALSE or a character vector of assay ",
-         "names.")
+    stop("'unlink' must be TRUE, FALSE or a character vector of ", what,
+         ".")
   invisible(NULL)
 }
 
-# TRUE if unlink allows storing the assay assayName over a linked one
-.unlinks <- function(unlink, assayName) {
-  isTRUE(unlink) || (is.character(unlink) && assayName %in% unlink)
+# TRUE if unlink allows storing the assay or column name over a linked one
+.unlinks <- function(unlink, name) {
+  isTRUE(unlink) || (is.character(unlink) && name %in% unlink)
 }
 
-# Says that subsetName now stores its own assayName, linked from source
-.unlinkMessage <- function(subsetName, assayName, source) {
-  message("Subset '", subsetName, "' now stores its own '", assayName,
-          "', unlinked from ", source, ".")
+# Says that subsetName now stores its own assay or column of each name in
+# sources (from .checkUnlinked()), and where it was linked from
+.unlinkMessages <- function(subsetName, sources) {
+  for (i in seq_along(sources))
+    message("Subset '", subsetName, "' now stores its own '",
+            names(sources)[i], "', unlinked from ", sources[[i]], ".")
 }
 
 # For the assays in assayNames that subsetName sees linked from its
@@ -701,28 +704,29 @@ NULL
          name = root$altExp, USE.NAMES = FALSE)
 }
 
-# Stops unless unlink allows storing every linked assay in sources (named
-# by assay, or "altExp/assay" for an assay of an altExp, as from
-# .linkedSources()), naming every one it doesn't, and returns sources
+# Stops unless unlink allows storing everything linked in sources, naming
+# all that it doesn't, and returns sources: where each is linked from,
+# named by assay ("altExp/assay" for an assay of an altExp), as from
+# .linkedSources(), or by rowData or colData column, as from
+# .planColumns(). An assay and columns can share a name.
 .checkUnlinked <- function(sources, subsetName, unlink) {
   if (length(sources) == 0)
     return(character(0))
-  assayNames <- names(sources)
-  blocked <- assayNames[!vapply(assayNames, .unlinks, logical(1),
-                                unlink = unlink)]
-  if (length(blocked) == 0)
+  allowed <- vapply(names(sources), .unlinks, logical(1), unlink = unlink)
+  if (all(allowed))
     return(sources)
+  blocked <- sources[!allowed]
   # with names in unlink, suggest adding these to them
-  suggested <- blocked
+  suggested <- unique(names(blocked))
   if (is.character(unlink))
-    suggested <- c(unname(unlink), blocked)
+    suggested <- unique(c(unname(unlink), suggested))
   suggested <- paste(deparse(suggested), collapse = "")
-  quoted <- paste0("'", blocked, "'")
-  linkedTo <- paste0(quoted, " to ", sources[blocked])
+  quoted <- paste0("'", names(blocked), "'")
+  linkedTo <- paste0(quoted, " to ", blocked)
   linkedTo[1] <- paste0(quoted[1], " in subset '", subsetName,
-                        "' is linked to ", sources[[blocked[1]]])
+                        "' is linked to ", blocked[[1]])
   separate <- if (length(blocked) == 1) "a separate" else "separate"
-  what <- paste(separate, .andList(quoted))
+  what <- paste(separate, .andList(unique(quoted)))
   stop(.andList(linkedTo), ". Set unlink = TRUE or unlink = ", suggested,
        " to store ", what, " computed on the cells of '", subsetName,
        "'.")
@@ -744,6 +748,7 @@ NULL
 #' @importMethodsFrom TreeSummarizedExperiment rownames<- colnames<-
 .getSubsetExperiment <- function(x, subsetName, parentData = TRUE) {
   .isSubset(x, subsetName)
+  .checkParentFlag(parentData, "parentData")
   internal <- .internalAssay(.subsets(x)[[subsetName]])
   root <- .rowRoot(x, subsetName)
   out <- .subsetFrame(x, subsetName, internal, root)
@@ -760,8 +765,8 @@ NULL
   names(views) <- assayOrder
   assays(out, withDimnames = FALSE) <- S4Vectors::SimpleList(views)
 
-  rowData(out) <- .subsetRowData(x, subsetName, isTRUE(parentData))
-  colData(out) <- .subsetColData(x, subsetName, isTRUE(parentData))
+  rowData(out) <- .subsetData(x, subsetName, "rowData", parentData)
+  colData(out) <- .subsetData(x, subsetName, "colData", parentData)
   if (methods::is(out, "SingleCellExperiment")) {
     SingleCellExperiment::reducedDims(out) <- reducedDims(internal)
     # every altExp the subset sees, its own and linked
@@ -802,11 +807,11 @@ NULL
 }
 
 # Stores what a tool added to an object from .getSubsetExperiment(); value
-# replaces the subset's own data, and unchanged linked assays and the main
-# object's tagged columns are left out
+# replaces the subset's own data, and unchanged linked assays, altExps and
+# rowData and colData columns are left out
 .setSubsetExperiment <- function(x, subsetName, value, unlink, dependents) {
   .isSubset(x, subsetName)
-  .checkUnlink(unlink)
+  .checkUnlink(unlink, "assay names or column names")
   internal <- .internalAssay(.subsets(x)[[subsetName]])
   .checkSubsetValue(internal, subsetName, value)
 
@@ -816,16 +821,19 @@ NULL
   .checkKeepsOwnParent(x, subsetName, value)
   owners <- .assayOwners(x, subsetName)
   stored <- .assaysToStore(x, subsetName, value, owners)
-  # the same for the altExps' assays, so one error names every assay
-  # unlink doesn't allow; sources say where each unlinked one was linked
-  # from, for the messages once everything is stored
+  # the same for the altExps' assays and for the rowData and colData
+  # columns, so one error names everything unlink doesn't allow; sources
+  # say where each unlinked one was linked from, for the messages once
+  # everything is stored
   isSce <- methods::is(internal, "SingleCellExperiment")
   altExpPlan <- list(sources = character(0))
   .checkSubsetAltExpNames(x, subsetName, value)
   if (isSce)
     altExpPlan <- .planAltExps(x, subsetName, altExps(value))
+  rowPlan <- .planColumns(x, subsetName, "rowData", rowData(value))
+  colPlan <- .planColumns(x, subsetName, "colData", colData(value))
   sources <- c(.linkedSources(x, owners, subsetName, stored),
-               altExpPlan$sources)
+               altExpPlan$sources, rowPlan$sources, colPlan$sources)
   sources <- .checkUnlinked(sources, subsetName, unlink)
 
   # own assays that value no longer has are removed; the subsets made from
@@ -838,8 +846,8 @@ NULL
     x <- .setSubsetAssay(x, subsetName, assay(value, name), name,
                          unlink = unlink, quiet = TRUE)
 
-  .subsetRowData(x, subsetName) <- .withoutParentColumns(rowData(value))
-  .subsetColData(x, subsetName) <- .withoutParentColumns(colData(value))
+  x <- .storeColumns(x, subsetName, "rowData", rowPlan$columns)
+  x <- .storeColumns(x, subsetName, "colData", colPlan$columns)
   internal <- .internalAssay(.subsets(x)[[subsetName]])
   if (isSce)
     SingleCellExperiment::reducedDims(internal) <- reducedDims(value)
@@ -852,8 +860,7 @@ NULL
                        subsetName, dependents = dependents)
   else
     x <- .resolveDependents(before, x, dependents)
-  for (name in names(sources))
-    .unlinkMessage(subsetName, name, sources[[name]])
+  .unlinkMessages(subsetName, sources)
   x
 }
 
@@ -933,9 +940,37 @@ NULL
   dimnames(b) <- NULL
   if (identical(a, b))
     return(TRUE)
-  same <- tryCatch(all.equal(a, b, tolerance = 0, check.attributes = FALSE),
-                   error = function(e) FALSE)
-  isTRUE(same)
+  # all.equal() has methods for the Matrix package's classes. For others,
+  # such as DelayedMatrix, it compares nothing and returns TRUE.
+  blocks <- isS4(a) && isS4(b)
+  if (blocks)
+    blocks <- !methods::is(a, "Matrix") || !methods::is(b, "Matrix")
+  compare <- function(a, b) {
+    if (blocks)
+      return(.sameBlocks(a, b))
+    all.equal(a, b, tolerance = 0, check.attributes = FALSE)
+  }
+  isTRUE(tryCatch(compare(a, b), error = function(e) FALSE))
+}
+
+# TRUE if two arrays of any class hold the same values, reading about size
+# of them at a time, as a delayed matrix may not fit in memory
+.sameBlocks <- function(a, b, size = 1e7) {
+  if (!identical(as.integer(dim(a)), as.integer(dim(b))))
+    return(FALSE)
+  same <- function(a, b) {
+    isTRUE(all.equal(a, b, tolerance = 0, check.attributes = FALSE))
+  }
+  if (length(dim(a)) != 2)
+    return(same(as.array(a), as.array(b)))
+  width <- max(1, floor(size / max(1, nrow(a))))
+  for (first in seq(1, max(1, ncol(a)), by = width)) {
+    cols <- seq_len(min(width, ncol(a) - first + 1)) + first - 1
+    if (!same(as.matrix(a[, cols, drop = FALSE]),
+              as.matrix(b[, cols, drop = FALSE])))
+      return(FALSE)
+  }
+  TRUE
 }
 
 # Stops unless inputNames are NULL or the same as the subset's current
@@ -1404,13 +1439,14 @@ NULL
                 unlink, dependents)
 }
 
-# The unlink argument of the altExp setters, checked; FALSE if not given.
-# It only applies with subsetName.
-.unlinkArg <- function(arglist) {
+# The unlink argument of the altExp, rowData and colData setters, checked;
+# FALSE if not given. It only applies with subsetName. what is as for
+# .checkUnlink().
+.unlinkArg <- function(arglist, what = "assay names") {
   unlink <- arglist[["unlink"]]
   if (is.null(unlink))
     return(FALSE)
-  .checkUnlink(unlink)
+  .checkUnlink(unlink, what)
   if (!"subsetName" %in% names(arglist) && !isFALSE(unlink)
       && length(unlink) > 0)
     stop("'unlink' only applies when storing in a subset.")
@@ -1546,8 +1582,7 @@ NULL
   sources <- .checkUnlinked(plan$sources, subsetName, unlink)
   x <- .carryAltExps(x, .applyAltExps(x, subsetName, plan), subsetName,
                      dependents = dependents)
-  for (name in names(sources))
-    .unlinkMessage(subsetName, name, sources[[name]])
+  .unlinkMessages(subsetName, sources)
   x
 }
 
@@ -2239,6 +2274,16 @@ NULL
   .altExpShape(x, name, visible$holders[[i]])
 }
 
+# Where the root of a subset with row root root (from .rowRoot()) is
+# stored, top first: "" for the main object or its altExp, then the
+# subsets that store a part of that altExp, as root's container sees it
+.rootHolders <- function(x, root) {
+  if (is.null(root) || is.null(root$container))
+    return("")
+  visible <- .altExpHolders(x, root$container)
+  visible$holders[[match(root$altExp, visible$names)]]
+}
+
 # The assays of the root of a subset with row root root (from .rowRoot()),
 # named by assay, with where each is stored: "" for the main object or its
 # altExp, or the subset whose part of the altExp stores it. Read from the
@@ -2247,14 +2292,9 @@ NULL
 # assay needed one (#124), is left out: subsets find assays by name
 # (#134).
 .rootAssayHolders <- function(x, root) {
-  holders <- ""
-  if (!is.null(root) && !is.null(root$container)) {
-    visible <- .altExpHolders(x, root$container)
-    holders <- visible$holders[[match(root$altExp, visible$names)]]
-  }
   shape <- NULL
   owners <- character(0)
-  for (holder in holders) {
+  for (holder in .rootHolders(x, root)) {
     object <- if (holder == "") x else .internalAssay(.subsets(x)[[holder]])
     part <- if (is.null(root)) object else .storedAltExp(object, root$altExp)
     partOwners <- .partOwners(holder, part)
@@ -2714,8 +2754,14 @@ NULL
       # a subset made from an altExp, and those below it, keep its class
       fromAltExp <- !is.null(.rowRoot(object, name))
       if (!fromAltExp
-          && !identical(as.character(class(internal)), baseClass))
+          && !identical(as.character(class(internal)), baseClass)) {
         internal <- methods::as(internal, baseClass)
+        # without spatial data, the stored copy of sample_id would be the
+        # subset's own column rather than the main object's (#50)
+        if (methods::is(object, "SpatialExperiment")
+            && !methods::is(out, "SpatialExperiment"))
+          internal$sample_id <- NULL
+      }
       if (renamed && !(byCols && fromAltExp))
         internal <- .followCombinedNames(object, out, name, internal, byCols)
       subsets[[name]] <- .copySubset(
@@ -2893,75 +2939,236 @@ NULL
   list(indices = newIndices[kept], kept = kept)
 }
 
-.subsetRowData <- function(x, subsetName, parentRowData) {
-  .isSubset(x, subsetName)
-  if (missing(parentRowData)
-      || is.null(parentRowData))
-    parentRowData <- FALSE
+# How to read, store and trace a subset's rowData or colData, as what
+# says: the indices that lead to its parents' rows, and the names of its
+# own, with the word for them in messages
+.columnKind <- function(what) {
+  if (what == "rowData")
+    return(list(get = rowData, set = `rowData<-`, indices = .rowIndices,
+                names = rownames, word = "row"))
+  list(get = colData, set = `colData<-`, indices = .colIndices,
+       names = colnames, word = "column")
+}
+
+# A subset's rowData or colData (what): the columns it sees from its
+# parents, looked up at each read, then its own, or only its own if parent
+# is FALSE (#50, ADR 0010)
+.subsetData <- function(x, subsetName, what, parent = TRUE) {
+  kind <- .columnKind(what)
   internal <- .internalAssay(.subsets(x)[[subsetName]])
-  out <- rowData(internal)
-  if (parentRowData) {
-    # the main object's rows, or the altExp's the subset was made from
-    rootRows <- .indicesIn(x, subsetName, .rowIndices)
-    rootObject <- .rootObject(x, .rowRoot(x, subsetName))
-    parentRows <- rowData(rootObject)[rootRows, , drop = FALSE]
-    parentRows <- .hideParentColumns(parentRows, out, subsetName, "rowData")
-    out <- .tagParentColumns(cbind(parentRows, out), ncol(parentRows))
-    # the subset's own row names, which subsetRownames<- may have changed
-    rownames(out) <- rownames(internal)
-  }
-  return(out)
+  own <- kind$get(internal)
+  # not the copy the subset stores, which can be out of date
+  if (what == "colData" && .hasMainSamples(x, subsetName))
+    own$sample_id <- x$sample_id[.indicesIn(x, subsetName, .colIndices)]
+  if (!parent)
+    return(own)
+  linked <- .linkedData(x, subsetName, what)$data
+  # only sample_id is in both
+  own <- own[, !colnames(own) %in% colnames(linked), drop = FALSE]
+  out <- cbind(linked, own)
+  # the subset's own names, which subsetRownames<- and subsetColnames<- may
+  # have changed, and metadata, so the parents' isn't stored with them
+  rownames(out) <- kind$names(internal)
+  metadata(out) <- metadata(own)
+  out
 }
 
-.subsetColData <- function(x, subsetName, parentColData) {
-  .isSubset(x, subsetName)
-  if (missing(parentColData)
-      || is.null(parentColData))
-    parentColData <- FALSE
+# Stops unless value, given as the argument called name, is TRUE or FALSE
+.checkParentFlag <- function(value, name) {
+  if (!isTRUE(value) && !isFALSE(value))
+    stop("'", name, "' must be TRUE or FALSE.")
+  invisible(NULL)
+}
+
+# TRUE if subsetName's sample_id is the main object's: that of a
+# SpatialExperiment, unless the subset was made from an altExp, whose
+# samples may be others. SpatialExperiment needs a sample_id, so the
+# subset stores a copy, which is never read.
+.hasMainSamples <- function(x, subsetName) {
+  methods::is(x, "SpatialExperiment") && is.null(.rowRoot(x, subsetName))
+}
+
+# The rowData or colData (what) that subsetName sees, uncut, in the parts
+# that store it: the main object's, or for rowData of a subset made from
+# an altExp the altExp's, then those of the subsets down its chain, its
+# own last. Each is a list with owner ("" for the main object, or a
+# subset's name), source (how messages name it), container (the subset
+# whose rows data has, NULL for the root's) and data, without the columns
+# that a nearer part hides.
+.columnParts <- function(x, subsetName, what) {
+  kind <- .columnKind(what)
+  root <- .rowRoot(x, subsetName)
+  chain <- .subsetChain(x, subsetName)
+  top <- list(owner = "", data = kind$get(x),
+              source = paste("the", what, "of the main object"))
+  if (what == "rowData" && !is.null(root)) {
+    chain <- .rootChain(chain, root)
+    top <- .rootRowData(x, root)
+  }
+  parts <- c(list(top), lapply(chain, function(subset) {
+    list(owner = subset, container = subset,
+         data = kind$get(.internalAssay(.subsets(x)[[subset]])),
+         source = paste0("the ", what, " of subset '", subset, "'"))
+  }))
+  if (what == "colData" && methods::is(x, "SpatialExperiment")) {
+    # only the main object's sample_id, or, from the subset made from an
+    # altExp down, only those the subsets store (.hasMainSamples())
+    without <- if (is.null(root)) seq_along(chain) + 1 else
+      seq_len(match(root$start, chain))
+    for (i in without) {
+      data <- parts[[i]]$data
+      parts[[i]]$data <- data[, colnames(data) != "sample_id", drop = FALSE]
+    }
+  }
+  seen <- character(0)
+  for (i in rev(seq_along(parts))) {
+    data <- parts[[i]]$data
+    parts[[i]]$data <- data[, !colnames(data) %in% seen, drop = FALSE]
+    seen <- c(seen, colnames(data))
+  }
+  parts
+}
+
+# The rowData of the altExp that a subset with row root root (from
+# .rowRoot()) was made from, as a part for .columnParts(). It is stored
+# whole at one holder, as .mergeAltExpPart() merges the parts.
+.rootRowData <- function(x, root) {
+  shape <- NULL
+  for (holder in .rootHolders(x, root)) {
+    object <- if (holder == "") x else .internalAssay(.subsets(x)[[holder]])
+    part <- .storedAltExp(object, root$altExp)
+    replaces <- !.mergesInto(shape, part, .holderRole(x, holder, root$altExp))
+    if (replaces)
+      shape <- part
+    if (replaces || ncol(rowData(part)) > 0)
+      top <- list(owner = holder, data = rowData(part),
+                  source = paste("the rowData of",
+                                 .altExpSource(root$altExp, holder)))
+  }
+  top
+}
+
+# The rowData or colData (what) columns subsetName sees from its parents:
+# data, cut to its rows, and for each column its owner and source, as in
+# .columnParts()
+.linkedData <- function(x, subsetName, what) {
+  parts <- .columnParts(x, subsetName, what)
+  # the first gives the number of rows, so it stays when it has no columns
+  parts <- c(parts[1], Filter(function(part) ncol(part$data) > 0,
+                              parts[-c(1, length(parts))]))
+  views <- lapply(parts, function(part) {
+    rows <- .indicesIn(x, subsetName, .columnKind(what)$indices,
+                       part$container)
+    data <- part$data
+    # cutting the names too would take most of the time
+    rownames(data) <- NULL
+    data[rows, , drop = FALSE]
+  })
+  list(data = do.call(cbind, views),
+       owners = .perColumn(parts, "owner"),
+       sources = .perColumn(parts, "source"))
+}
+
+# The element called name of parts (from .columnParts()), once for each of
+# their columns
+.perColumn <- function(parts, name) {
+  rep(vapply(parts, `[[`, character(1), name),
+      vapply(parts, function(part) ncol(part$data), integer(1)))
+}
+
+# Where each rowData or colData (what) column that subsetName sees is
+# stored, its own included, named by column, as .assayOwners() gives it
+# for assays: "" for the main object or its altExp, or a subset's name
+.columnOwners <- function(x, subsetName, what) {
+  parts <- .columnParts(x, subsetName, what)
+  owners <- .perColumn(parts, "owner")
+  names(owners) <- unlist(lapply(parts, function(part) colnames(part$data)))
+  owners
+}
+
+# Stores value as subsetName's rowData or colData (what), with the unlink
+# rule for changed linked columns, and says which are unlinked
+.setSubsetData <- function(x, subsetName, what, value, unlink) {
+  plan <- .planColumns(x, subsetName, what, value)
+  sources <- .checkUnlinked(plan$sources, subsetName, unlink)
+  x <- .storeColumns(x, subsetName, what, plan$columns)
+  .unlinkMessages(subsetName, sources)
+  x
+}
+
+# What subsetName stores to see value as its rowData or colData (what):
+# columns, those of value that aren't linked with the same values; and
+# sources, named by column, where each changed linked one is linked from,
+# for the unlink check. Columns that share a name are compared together.
+.planColumns <- function(x, subsetName, what, value) {
+  kind <- .columnKind(what)
   internal <- .internalAssay(.subsets(x)[[subsetName]])
-  out <- colData(internal)
-  if (parentColData) {
-    rootCols <- .indicesIn(x, subsetName, .colIndices)
-    parentCols <- colData(x)[rootCols, , drop = FALSE]
-    # a SpatialExperiment subset stores a copy of sample_id, made by
-    # createSubset(); the main object's current one is used instead. A
-    # subset made from an altExp has the altExp's, if any, and never the
-    # main object's, which may name other samples
-    fromAltExp <- !is.null(.rowRoot(x, subsetName))
-    if (methods::is(x, "SpatialExperiment") && !fromAltExp)
-      out <- out[, colnames(out) != "sample_id", drop = FALSE]
-    else if (methods::is(x, "SpatialExperiment"))
-      parentCols <- parentCols[, colnames(parentCols) != "sample_id",
-                               drop = FALSE]
-    parentCols <- .hideParentColumns(parentCols, out, subsetName, "colData")
-    out <- .tagParentColumns(cbind(parentCols, out), ncol(parentCols))
-    # the subset's own column names, which subsetColnames<- may have changed
-    rownames(out) <- colnames(internal)
+  size <- nrow(kind$get(internal))
+  value <- .asSubsetData(value)
+  if (is.null(value))
+    value <- S4Vectors::make_zero_col_DFrame(size)
+  # rowData<- repeats a shorter value whose rows divide the subset's, so
+  # what it stores is what is compared
+  if (what == "rowData" && nrow(value) > 0 && nrow(value) < size
+      && size %% nrow(value) == 0) {
+    value <- value[rep_len(seq_len(nrow(value)), size), , drop = FALSE]
+    rownames(value) <- NULL
   }
-  return(out)
+  value <- .keepSubsetNames(value, kind$names(internal), subsetName,
+                            kind$word)
+  # of the wrong size: rowData<- or colData<- gives the error
+  if (nrow(value) != size)
+    return(list(columns = value, sources = character(0)))
+  linked <- .linkedData(x, subsetName, what)
+  linkedNames <- colnames(linked$data)
+  shared <- intersect(colnames(value), linkedNames)
+  changed <- shared[!vapply(shared, function(name) {
+    .sameFrame(value[, colnames(value) == name, drop = FALSE],
+               linked$data[, linkedNames == name, drop = FALSE])
+  }, logical(1))]
+  unchanged <- setdiff(shared, changed)
+  if (what == "colData" && .hasMainSamples(x, subsetName)) {
+    if ("sample_id" %in% changed)
+      stop("'sample_id' of subset '", subsetName, "' is always the main ",
+           "object's, so it can't be changed in a subset. Change it with ",
+           "colData(x)$sample_id.")
+    # stored all the same, as SpatialExperiment needs it
+    unchanged <- setdiff(unchanged, "sample_id")
+  }
+  sources <- linked$sources[match(changed, linkedNames)]
+  names(sources) <- changed
+  list(columns = value[, !colnames(value) %in% unchanged, drop = FALSE],
+       sources = sources)
 }
 
-`.subsetColData<-` <- function(x, subsetName, value) {
-  .isSubset(x, subsetName)
-  value <- .asSubsetData(value)
-  value <- .dropParentColumns(value, "colData")
-  # colData<- takes the subset's column names from value's rownames
-  value <- .keepSubsetNames(value, .subsetColnames(x, subsetName),
-                            subsetName, "column")
-  colData(.internalAssay(.subsets(x)[[subsetName]])) <- value
-  return(x)
+# x with columns, a DataFrame, as all of the rowData or colData (what)
+# that subsetName itself stores
+.storeColumns <- function(x, subsetName, what, columns) {
+  kind <- .columnKind(what)
+  internal <- .internalAssay(.subsets(x)[[subsetName]])
+  # colData<- takes the subset's column names from the rownames, and
+  # rowData<- ignores them and matches rows by position (#100)
+  columns <- .keepSubsetNames(columns, kind$names(internal), subsetName,
+                              kind$word)
+  S4Vectors::mcols(columns) <- .ownColumnInfo(S4Vectors::mcols(columns))
+  .internalAssay(.subsets(x)[[subsetName]]) <-
+    kind$set(internal, value = columns)
+  x
 }
 
-`.subsetRowData<-` <- function(x, subsetName, value) {
-  .isSubset(x, subsetName)
-  value <- .asSubsetData(value)
-  value <- .dropParentColumns(value, "rowData")
-  # rowData<- ignores value's rownames and matches rows by position, so
-  # other rownames would store values against the wrong rows (#100)
-  value <- .keepSubsetNames(value, .subsetRownames(x, subsetName),
-                            subsetName, "row")
-  rowData(.internalAssay(.subsets(x)[[subsetName]])) <- value
-  return(x)
+# The metadata of a subset's own columns, info, without the entries that
+# are NA for all of them, which cbind() fills in next to linked columns
+# that have them; NULL if none is left
+.ownColumnInfo <- function(info) {
+  if (is.null(info))
+    return(NULL)
+  empty <- vapply(seq_len(ncol(info)), function(i) {
+    # is.na() has no method for some classes, which can't hold NA either
+    isTRUE(tryCatch(all(is.na(info[[i]])), error = function(e) FALSE))
+  }, logical(1))
+  if (all(empty))
+    return(NULL)
+  info[, !empty, drop = FALSE]
 }
 
 # A subset's rowData or colData: a DataFrame, a data.frame (converted) or
@@ -2974,92 +3181,72 @@ NULL
   value
 }
 
-# The main object's columns without those the subset also has: a subset's
-# own column hides the main object's column of the same name (#57). A
-# message names the hidden columns whose values differ from the subset's
-.hideParentColumns <- function(parentData, own, subsetName, what) {
-  hidden <- colnames(parentData) %in% colnames(own)
-  # each hidden column, so a name the main object repeats is checked for
-  # every copy
-  differs <- vapply(which(hidden), function(i) {
-    !.sameColumn(parentData[[i]], own[[colnames(parentData)[i]]])
-  }, logical(1))
-  if (any(differs)) {
-    differing <- unique(colnames(parentData)[which(hidden)[differs]])
-    message("Subset '", subsetName, "' has its own ", what, " columns ",
-            "that hide the main object's columns of the same name, with ",
-            "different values: ", paste(differing, collapse = ", "),
-            ". The main object's values are in ", what, "(x).")
-  }
-  parentData[, !hidden, drop = FALSE]
+# TRUE if two data frames have the same column names and values
+.sameFrame <- function(a, b) {
+  identical(dim(a), dim(b)) && identical(colnames(a), colnames(b)) &&
+    all(vapply(seq_len(ncol(a)), function(i) .sameColumn(a[[i]], b[[i]]),
+               logical(1)))
 }
 
-# Whether two columns hold the same values, ignoring the names of atomic
-# vectors. Deliberately strict: equal values of different types, such as
-# integer and double, count as different, which costs only a message
+# TRUE if two rowData or colData columns hold the same values, whatever
+# their names, or the row names of a matrix or data frame, and whether
+# integer or double, or an Rle or a plain vector. A factor and a character
+# vector differ, so that converting a linked column isn't dropped with no
+# message.
 .sameColumn <- function(a, b) {
-  if (is.atomic(a))
-    a <- unname(a)
-  if (is.atomic(b))
-    b <- unname(b)
-  identical(a, b)
+  isFrame <- function(column) {
+    is.data.frame(column) || methods::is(column, "DataFrame")
+  }
+  if (isFrame(a) || isFrame(b))
+    return(isFrame(a) && isFrame(b) && .sameFrame(a, b))
+  a <- .plainColumn(a)
+  b <- .plainColumn(b)
+  # a sparse or delayed matrix, compared as assays are
+  if (length(dim(a)) == 2 && length(dim(b)) == 2 && (isS4(a) || isS4(b)))
+    return(identical(dim(a), dim(b)) && identical(colnames(a), colnames(b))
+           && .elementType(a) == .elementType(b) && .sameAssay(a, b))
+  if (methods::is(a, "XStringSet") && methods::is(b, "XStringSet")
+      && !methods::is(a, "QualityScaledXStringSet"))
+    return(identical(class(a), class(b))
+           && identical(S4Vectors::mcols(a), S4Vectors::mcols(b))
+           && identical(as.character(a), as.character(b)))
+  .sameObject(a, b)
 }
 
-# Marks the first nParent columns of a subset's rowData or colData as
-# coming from the main object, in the DataFrame's column metadata, so the
-# setters can leave them out when the result is written back
-.tagParentColumns <- function(out, nParent) {
-  fromParent <- seq_len(ncol(out)) <= nParent
-  columnInfo <- S4Vectors::mcols(out)
-  if (is.null(columnInfo))
-    columnInfo <- S4Vectors::DataFrame(fromParentData = fromParent)
-  else
-    columnInfo$fromParentData <- fromParent
-  S4Vectors::mcols(out) <- columnInfo
-  out
+# TRUE if a and b are identical, with what is behind any external pointer
+# in them, such as the sequences of a DNAStringSet in a list: identical()
+# itself compares only the pointers' addresses, which can be the same for
+# different sequences. Serializing writes the sequences.
+.sameObject <- function(a, b) {
+  if (identical(a, b, extptr.as.ref = TRUE))
+    return(TRUE)
+  identical(a, b) && identical(serialize(a, NULL, version = 2),
+                               serialize(b, NULL, version = 2))
 }
 
-# Leaves out the columns .tagParentColumns() marked, so writing back a
-# result read with the parent's data stores no copies of it
-.dropParentColumns <- function(value, what) {
-  fromParent <- .parentColumns(value)
-  if (any(fromParent))
-    message("Not storing columns that come from the main object's ", what,
-            ": ", paste(colnames(value)[fromParent], collapse = ", "),
-            ". Change them on the main object with ", what, "(x).")
-  .withoutParentColumns(value)
+# The type of a matrix's values, of any class, with integer as double
+.elementType <- function(x) {
+  type <- typeof(as.vector(x[0, , drop = FALSE]))
+  if (type == "integer") "double" else type
 }
 
-# Which columns of value .tagParentColumns() marked
-.parentColumns <- function(value) {
-  if (!methods::is(value, "DataFrame"))
-    return(logical(0))
-  columnInfo <- S4Vectors::mcols(value)
-  if (is.null(columnInfo) || !"fromParentData" %in% colnames(columnInfo))
-    return(rep(FALSE, ncol(value)))
-  columnInfo$fromParentData %in% TRUE
-}
-
-# value without the columns .tagParentColumns() marked, and without the mark
-.withoutParentColumns <- function(value) {
-  fromParent <- .parentColumns(value)
-  if (any(fromParent))
-    value <- value[, !fromParent, drop = FALSE]
-  .untagParentColumns(value)
-}
-
-# Removes the .tagParentColumns() mark, which is only for the setters
-.untagParentColumns <- function(value) {
-  if (!methods::is(value, "DataFrame"))
-    return(value)
-  columnInfo <- S4Vectors::mcols(value)
-  if (is.null(columnInfo) || !"fromParentData" %in% colnames(columnInfo))
-    return(value)
-  columnInfo$fromParentData <- NULL
-  if (ncol(columnInfo) == 0)
-    columnInfo <- NULL
-  S4Vectors::mcols(value) <- columnInfo
-  value
+# column without names, or row names if it is a matrix, an Rle as a plain
+# vector, integers as doubles, and without the mark of I()
+.plainColumn <- function(column) {
+  if (methods::is(column, "Rle"))
+    column <- S4Vectors::decode(column)
+  if (!isS4(column) && inherits(column, "AsIs"))
+    oldClass(column) <- setdiff(oldClass(column), "AsIs")
+  if (length(dim(column)) == 2) {
+    # rownames<- leaves an empty list of dimnames, which isn't NULL
+    columnNames <- colnames(column)
+    dimnames(column) <- if (!is.null(columnNames)) list(NULL, columnNames)
+  } else if (!is.null(names(column))) {
+    names(column) <- NULL
+  }
+  if (is.integer(column) && !is.factor(column))
+    storage.mode(column) <- "double"
+  column
 }
 
 # Setting a subset's colData must not rename its columns, nor its rowData
@@ -3277,15 +3464,37 @@ setReplaceMethod(
 #'   by naming it with \code{subsetName}. Without \code{subsetName}, these
 #'   methods act on the main object, as for the class \code{x} extends.
 #'
-#'   A subset stores only its own columns. With \code{parentRowData = TRUE}
-#'   or \code{parentColData = TRUE}, the main object's columns come first,
-#'   for the subset's rows or columns, and a subset's own column hides the
-#'   main object's column of the same name, with a message if their values
-#'   differ. When setting a subset's data, columns that came from the main
-#'   object, in data read with \code{parentRowData = TRUE} or
-#'   \code{parentColData = TRUE}, are left out with a message, so only the
-#'   subset's own are stored. To add one column, use
-#'   \code{colData(x, subsetName = "name")$column <- values}.
+#'   A subset sees the columns of the main object, then those of each subset
+#'   it was made from, directly or through other subsets, then its own. The
+#'   columns of its parents are linked, as assays are: they are looked up at
+#'   each read, so a change to them is seen in the subset, and they aren't
+#'   stored again. A column hides those of the same name from further up.
+#'   The rowData of a subset made with \code{createSubset(altExp =)} is that
+#'   altExp's, as its rows are the altExp's features.
+#'
+#'   To add one column, use
+#'   \code{colData(x, subsetName = "name")$column <- values}. When setting a
+#'   subset's data:
+#'   \itemize{
+#'     \item A linked column with the same values isn't stored. The names of
+#'       the values don't matter, nor whether they are integer or double, or
+#'       an \code{Rle} or a plain vector. A factor and a character vector do
+#'       differ.
+#'     \item A linked column with other values is an error, unless
+#'       \code{unlink} allows it. The subset then stores its own, with a
+#'       message, and the subsets made from it see that one.
+#'     \item A linked column that \code{value} doesn't have stays linked. So
+#'       it can't be removed in a subset, and renaming it stores a copy
+#'       under the new name.
+#'     \item The subset's own columns are replaced by those in \code{value}.
+#'       Setting one to \code{NULL} removes it, and a linked column of that
+#'       name is seen again.
+#'     \item Changes to the metadata of a linked column (its row of
+#'       \code{mcols()}) aren't stored.
+#'   }
+#'   The \code{sample_id} of a \code{SpatialExperiment} is always the main
+#'   object's, and changing it in a subset is an error, even with
+#'   \code{unlink}.
 #' @param x An \code{ExperimentSubset} object.
 #' @param use.names \code{logical(1)} Whether the \code{rowData} returned
 #'   has row names. Default \code{TRUE}.
@@ -3293,18 +3502,26 @@ setReplaceMethod(
 #'     \item{\code{subsetName}}{\code{character(1)} Name of the subset whose
 #'       data to get or set. Leave it out for the main object's.}
 #'     \item{\code{parentRowData}}{\code{logical(1)} For \code{rowData()}
-#'       of a subset, whether to include the main object's columns.
-#'       Default \code{FALSE}.}
-#'     \item{\code{parentColData}}{\code{logical(1)} For \code{colData()}
-#'       of a subset, whether to include the main object's columns.
-#'       Default \code{FALSE}.}
+#'       of a subset, whether to include the linked columns of its parents;
+#'       \code{FALSE} gives only the subset's own. Default \code{TRUE}.}
+#'     \item{\code{parentColData}}{\code{logical(1)} The same for
+#'       \code{colData()}. Default \code{TRUE}.}
+#'     \item{\code{unlink}}{For \code{rowData<-} and \code{colData<-} with
+#'       \code{subsetName}: \code{TRUE}, \code{FALSE} or a character vector
+#'       of column names. Store columns of \code{value} that have the name
+#'       of a linked column but other values: with \code{TRUE}, every such
+#'       column; with names, only those. Any other such column is an error,
+#'       and nothing is stored. A message names each column that is
+#'       unlinked. Default \code{FALSE}. Any other value is an error without
+#'       \code{subsetName}.}
 #'   }
 #'   Without \code{subsetName}, other arguments are passed on to the method
 #'   of the class \code{x} extends.
 #' @param value A \code{DataFrame} with one row per row (\code{rowData<-})
 #'   or column (\code{colData<-}) of the subset or the main object, or
-#'   \code{NULL} to remove all columns (a \code{SpatialExperiment} keeps
-#'   its \code{sample_id} column). For a subset, a \code{data.frame}
+#'   \code{NULL} to remove all columns, or all of the subset's own (a
+#'   \code{SpatialExperiment} keeps its \code{sample_id} column). For a
+#'   subset, a \code{data.frame}
 #'   is also accepted and converted to a \code{DataFrame}; for the main
 #'   object, \code{colData<-} with a \code{data.frame} is an error. For a
 #'   subset, the rownames of \code{value} must be \code{NULL} or the
@@ -3329,22 +3546,25 @@ setReplaceMethod(
 #' es <- createSubset(es, subsetName = "first", rows = 1:5, cols = 1:8)
 #' # a cluster label for each of the subset's 8 cells
 #' colData(es, subsetName = "first")$cluster <- rep(1:2, times = 4)
-#' # the subset's own columns
+#' # the main object's columns, linked, then the subset's own
 #' colData(es, subsetName = "first")
-#' # with the main object's columns first
-#' colData(es, subsetName = "first", parentColData = TRUE)
-#' # the subset's rowData, which has no columns yet
-#' rowData(es, subsetName = "first")
+#' # only the subset's own columns
+#' colData(es, subsetName = "first", parentColData = FALSE)
+#' # other values for a linked column need unlink
+#' colData(es, subsetName = "first", unlink = "sample")$sample <- "C"
+#' colData(es, subsetName = "first")
+#' # the main object's column is unchanged
+#' es$sample
+#' # without its own column, the subset sees the linked one again
+#' colData(es, subsetName = "first")$sample <- NULL
+#' colData(es, subsetName = "first")
 NULL
 
 .rowData <- function(x, ...) {
   arglist <- list(...)
   if (!"subsetName" %in% names(arglist))
     return(callNextMethod(x, ...))
-  subsetName <- arglist[["subsetName"]]
-  parentRowData <- arglist[["parentRowData"]]
-  .isSubset(x, subsetName)
-  out <- .subsetRowData(x, subsetName, parentRowData)
+  out <- .getSubsetData(x, arglist[["subsetName"]], "rowData", arglist)
   if (isFALSE(arglist$use.names))
     rownames(out) <- NULL
   out
@@ -3354,37 +3574,46 @@ NULL
   arglist <- list(...)
   if (!"subsetName" %in% names(arglist))
     return(callNextMethod(x, ...))
-  subsetName <- arglist[["subsetName"]]
-  parentColData <- arglist[["parentColData"]]
+  .getSubsetData(x, arglist[["subsetName"]], "colData", arglist)
+}
+
+# subsetName's rowData or colData (what) for a getter called with the
+# arguments in arglist, of which parentRowData or parentColData is TRUE
+# if not given
+.getSubsetData <- function(x, subsetName, what, arglist = list()) {
   .isSubset(x, subsetName)
-  .subsetColData(x, subsetName, parentColData)
+  argument <- if (what == "rowData") "parentRowData" else "parentColData"
+  parent <- TRUE
+  if (argument %in% names(arglist))
+    parent <- arglist[[argument]]
+  .checkParentFlag(parent, argument)
+  .subsetData(x, subsetName, what, parent)
 }
 
 #' @importMethodsFrom SummarizedExperiment rowData<-
 `.rowData<-` <- function(x, ..., value) {
   arglist <- list(...)
-  if (!"subsetName" %in% names(arglist)) {
-    value <- .untagParentColumns(value)
+  unlink <- .unlinkArg(arglist, "column names")
+  if (!"subsetName" %in% names(arglist))
     return(callNextMethod(x, ..., value = value))
-  }
   subsetName <- arglist[["subsetName"]]
-  .subsetRowData(x, subsetName) <- value
-  return(x)
+  .isSubset(x, subsetName)
+  .setSubsetData(x, subsetName, "rowData", value, unlink)
 }
 
 #' @importMethodsFrom SummarizedExperiment colData<-
 `.colData<-` <- function(x, ..., value) {
   arglist <- list(...)
+  unlink <- .unlinkArg(arglist, "column names")
   if (!"subsetName" %in% names(arglist)) {
     # as SummarizedExperiment, which has no method for other values (#99)
     if (!is.null(value) && !methods::is(value, "DataFrame"))
       stop("'value' must be a DataFrame or NULL.")
-    value <- .untagParentColumns(value)
     return(callNextMethod(x, ..., value = value))
   }
   subsetName <- arglist[["subsetName"]]
-  .subsetColData(x, subsetName) <- value
-  return(x)
+  .isSubset(x, subsetName)
+  .setSubsetData(x, subsetName, "colData", value, unlink)
 }
 
 .subsetColnames <- function(x, subsetName) {
@@ -3779,8 +4008,7 @@ NULL
     "subsetSpatialData() and spatialData(x, subsetName =) are defunct, ",
     "as spatialData() is deprecated in SpatialExperiment, which keeps ",
     "these columns in colData. Use subsetColData(x, subsetName) instead, ",
-    "which returns all of the subset's colData columns, with ",
-    "parentColData = TRUE to include the main object's.\n",
+    "which returns all of the colData columns the subset sees.\n",
     "See help(\"Defunct\")"
   )
   # through do.call() so BiocCheck, which flags any .Defunct() call,

@@ -593,9 +593,9 @@
 }
 
 # x with subset child, which now stores the assays in stored
-# (.keepSeenAssays()), also storing as its own the altExps, spatial
-# coordinates and trees it saw in before from subset removed, with a
-# message for all of them unless quiet
+# (.keepSeenAssays()), also storing as its own the altExps, rowData and
+# colData columns, spatial coordinates and trees it saw in before from
+# subset removed, with a message for all of them unless quiet
 .keepSeen <- function(before, x, child, removed, stored, quiet = FALSE) {
   say <- if (quiet) function(...) invisible(NULL) else message
   altExps <- .keepSeenAltExps(before, x, child, removed)
@@ -610,6 +610,15 @@
     say("Subset '", child, "' now stores its own ",
         if (n == 1) "unnamed assay" else paste(n, "unnamed assays"),
         " of altExp '", altExp, "'.")
+  }
+  for (what in c("rowData", "colData")) {
+    columns <- .keepSeenColumns(before, x, child, removed, what)
+    x <- columns$x
+    n <- length(columns$stored)
+    if (n > 0)
+      say("Subset '", child, "' now stores its own ", what,
+          if (n == 1) " column " else " columns ",
+          .andList(sprintf("'%s'", columns$stored)), ".")
   }
   if (identical(.spatialCoordsOwner(before, child), removed)) {
     coords <- .subsetSpatialCoords(before, child)
@@ -627,6 +636,29 @@
     }
   }
   x
+}
+
+# x with subset child storing as its own the rowData or colData (what)
+# columns it saw in before from subset removed, except those it still sees
+# with the same values: a list of that x and stored, their names
+.keepSeenColumns <- function(before, x, child, removed, what) {
+  owners <- .columnOwners(before, child, what)
+  seen <- unique(names(owners)[owners == removed])
+  if (length(seen) == 0)
+    return(list(x = x, stored = character(0)))
+  old <- .subsetData(before, child, what)
+  now <- .subsetData(x, child, what)
+  same <- vapply(seen, function(name) {
+    .sameFrame(old[, colnames(old) == name, drop = FALSE],
+               now[, colnames(now) == name, drop = FALSE])
+  }, logical(1))
+  stored <- seen[!same]
+  if (length(stored) > 0) {
+    own <- .columnKind(what)$get(.internalAssay(.subsets(x)[[child]]))
+    kept <- old[, colnames(old) %in% stored, drop = FALSE]
+    x <- .storeColumns(x, child, what, cbind(kept, own))
+  }
+  list(x = x, stored = stored)
 }
 
 # TRUE if subset child, made from subset removed, may hold its own parent
