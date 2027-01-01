@@ -61,7 +61,8 @@ make this state, so there is nothing to derive.
 - Each kept subset stores its own copy, so subsets that overlap store the
   shared part more than once.
 - A kept subset can't be linked to an altExp again.
-- `ownsRows` and `ownsParent` are both `TRUE` on such a subset. They answer
+- `ownsParent` is `TRUE` on such a subset too, unless it had already lost
+  the assay it was made from, as in some old objects. The two slots answer
   different questions, and code reads the one it needs.
 
 ## Alternatives considered
