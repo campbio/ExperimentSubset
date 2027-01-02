@@ -11,7 +11,8 @@ AssaySubset(
   parentAssay = "counts",
   internalAssay = NULL,
   altExpName = NULL,
-  ownsParent = FALSE
+  ownsParent = FALSE,
+  ownsRows = FALSE
 )
 }
 \arguments{
@@ -35,6 +36,10 @@ features the subset's rows index, for a subset made with
 \item{ownsParent}{\code{logical(1)}. Whether the subset stores, as its
 own assay, the data its \code{parentAssay} names (ADR 0008); \code{NA}
 when not recorded.}
+
+\item{ownsRows}{\code{logical(1)}. Whether the rows of a subset made with
+\code{createSubset(altExp =)} are those of \code{internalAssay}, as
+the altExp is gone (ADR 0011).}
 }
 \value{
 A \code{AssaySubset} object.

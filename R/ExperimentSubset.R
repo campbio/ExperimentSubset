@@ -16,6 +16,9 @@
 #' @param ownsParent \code{logical(1)}. Whether the subset stores, as its
 #'   own assay, the data its \code{parentAssay} names (ADR 0008); \code{NA}
 #'   when not recorded.
+#' @param ownsRows \code{logical(1)}. Whether the rows of a subset made with
+#'   \code{createSubset(altExp =)} are those of \code{internalAssay}, as
+#'   the altExp is gone (ADR 0011).
 #' @return A \code{AssaySubset} object.
 #' @keywords internal
 AssaySubset <- function(subsetName = "subset",
@@ -24,7 +27,8 @@ AssaySubset <- function(subsetName = "subset",
                         parentAssay = "counts",
                         internalAssay = NULL,
                         altExpName = NULL,
-                        ownsParent = FALSE) {
+                        ownsParent = FALSE,
+                        ownsRows = FALSE) {
   x <- .AssaySubset(
     subsetName = subsetName,
     rowIndices = rowIndices,
@@ -32,7 +36,8 @@ AssaySubset <- function(subsetName = "subset",
     parentAssay = parentAssay,
     internalAssay = internalAssay,
     altExpName = altExpName,
-    ownsParent = ownsParent
+    ownsParent = ownsParent,
+    ownsRows = ownsRows
   )
 
   return(x)
@@ -787,13 +792,15 @@ NULL
 }
 
 # The object .getSubsetExperiment() starts from, without data: the main
-# object, or for a subset made from an altExp (root from .rowRoot()) that
-# altExp as its container sees it, cut to the subset's rows and columns
+# object, or for a subset made from an altExp (root from .rowRoot()) what
+# its rows index (.rootObject()), cut to the subset's rows and columns
 .subsetFrame <- function(x, subsetName, internal, root) {
-  if (!is.null(root))
+  if (!is.null(root)) {
+    container <- if (root$own) root$start else root$container
     return(.emptyCut(.rootObject(x, root),
                      .indicesIn(x, subsetName, .rowIndices),
-                     .indicesIn(x, subsetName, .colIndices, root$container)))
+                     .indicesIn(x, subsetName, .colIndices, container)))
+  }
   out <- as(x, class(internal))
   # the main object's assays and reduced data are replaced, so not cut;
   # rownames<- and colnames<- are the generics, which keep tree links
@@ -1839,13 +1846,15 @@ NULL
 # whose names remain when the altExp's rows change, or, with byPosition,
 # those at the same positions; and takes the new class when the altExp's
 # changes. Rows that can't be matched are an error, before anything is
-# stored.
+# stored. Those that own their rows have no altExp to follow (ADR 0011).
 .carryRowRoots <- function(before, after, holder, renamed = character(0),
                            byPosition = FALSE, dependents = "error") {
-  starts <- Filter(function(name) {
-    name %in% subsetNames(before) &&
-      !is.null(.rootAltExp(.subsets(after)[[name]]))
-  }, subsetNames(after))
+  isLinked <- function(name) {
+    subset <- .subsets(after)[[name]]
+    !is.null(.rootAltExp(subset)) && !.ownsRows(subset)
+  }
+  starts <- Filter(isLinked,
+                   intersect(subsetNames(after), subsetNames(before)))
   for (start in starts) {
     subset <- .subsets(after)[[start]]
     oldName <- .rootAltExp(subset)
@@ -1861,7 +1870,7 @@ NULL
   }
   # kept subsets store their copies at the old rows, which they then follow
   after <- .resolveDependents(before, after, dependents)
-  for (start in intersect(starts, subsetNames(after))) {
+  for (start in Filter(isLinked, intersect(starts, subsetNames(after)))) {
     subset <- .subsets(after)[[start]]
     name <- .rootAltExp(subset)
     oldName <- .rootAltExp(.subsets(before)[[start]])
@@ -2213,17 +2222,21 @@ NULL
 
 # Where subsetName's rows come from: NULL for the main object's rows; for a
 # subset made with createSubset(altExp =), or one made from it, a list
-# with start (the subset made with altExp), altExp (the altExp's name) and
+# with start (the subset made with altExp), altExp (the altExp's name),
 # container (the subset whose view of the altExp start was made from, or
-# NULL for the main object's altExp). Columns always lead to the main
-# object's.
+# NULL for the main object's altExp) and own. own is TRUE when that altExp
+# is gone and the rows are those of start's own stored object, which then
+# has all it saw of the altExp (ADR 0011): one of that name isn't looked
+# up. Columns always lead to the main object's.
 .rowRoot <- function(x, subsetName) {
   chain <- .subsetChain(x, subsetName)
   for (i in rev(seq_along(chain))) {
-    altExp <- .rootAltExp(.subsets(x)[[chain[i]]])
+    subset <- .subsets(x)[[chain[i]]]
+    altExp <- .rootAltExp(subset)
     if (!is.null(altExp)) {
       container <- if (i > 1) chain[i - 1] else NULL
-      return(list(start = chain[i], altExp = altExp, container = container))
+      return(list(start = chain[i], altExp = altExp, container = container,
+                  own = .ownsRows(subset)))
     }
   }
   NULL
@@ -2231,10 +2244,13 @@ NULL
 
 # The object whose rows the rows of a subset with row root root (from
 # .rowRoot()) index: the main object, or the altExp as the root's
-# container sees it, cut to the container's columns
+# container sees it, cut to the container's columns, or what the root
+# itself stores, if it owns its rows
 .rootObject <- function(x, root) {
   if (is.null(root))
     return(x)
+  if (root$own)
+    return(.internalAssay(.subsets(x)[[root$start]]))
   .altExpView(x, root$container, root$altExp)
 }
 
@@ -2276,9 +2292,15 @@ NULL
 
 # Where the root of a subset with row root root (from .rowRoot()) is
 # stored, top first: "" for the main object or its altExp, then the
-# subsets that store a part of that altExp, as root's container sees it
+# subsets that store a part of that altExp, as root's container sees it.
+# None for a root that owns its rows: it is a subset in the chain, whose
+# assays and rowData are found as those of the others.
 .rootHolders <- function(x, root) {
-  if (is.null(root) || is.null(root$container))
+  if (is.null(root))
+    return("")
+  if (root$own)
+    return(character(0))
+  if (is.null(root$container))
     return("")
   visible <- .altExpHolders(x, root$container)
   visible$holders[[match(root$altExp, visible$names)]]
@@ -2386,9 +2408,12 @@ NULL
 }
 
 # Indices of a subset within the rows or columns of container (a subset
-# up its chain), or of its root when container is NULL (see .liftIndices())
+# up its chain, or itself), or of its root when container is NULL (see
+# .liftIndices())
 .indicesIn <- function(x, subsetName, getIndices, container = NULL) {
   subset <- .subsets(x)[[subsetName]]
+  if (identical(container, subsetName))
+    return(seq_along(getIndices(subset)))
   .liftIndices(x, .parentAssay(subset), getIndices(subset), getIndices,
                container, label = subsetName, altExp = .rootAltExp(subset),
                ownsMain = .ownsMainParent(x, subsetName))
@@ -3031,8 +3056,14 @@ NULL
 
 # The rowData of the altExp that a subset with row root root (from
 # .rowRoot()) was made from, as a part for .columnParts(). It is stored
-# whole at one holder, as .mergeAltExpPart() merges the parts.
+# whole at one holder, as .mergeAltExpPart() merges the parts. No columns
+# for a root that owns its rows, which stores them itself.
 .rootRowData <- function(x, root) {
+  if (root$own)
+    return(list(owner = "", source = "",
+                data = S4Vectors::make_zero_col_DFrame(
+                  nrow(.rootObject(x, root))
+                )))
   shape <- NULL
   for (holder in .rootHolders(x, root)) {
     object <- if (holder == "") x else .internalAssay(.subsets(x)[[holder]])
@@ -4144,6 +4175,16 @@ NULL
   x@ownsParent
 }
 
+# Whether the rows of a subset made with createSubset(altExp =) are those
+# of its own stored object, as its altExp is gone (AssaySubset, ADR 0011).
+# FALSE for objects saved before the slot existed, when it couldn't be.
+# Only .takeRows() sets it.
+.ownsRows <- function(x) {
+  if (!methods::.hasSlot(x, "ownsRows"))
+    return(FALSE)
+  x@ownsRows
+}
+
 # Whether subset name of x holds its own parent data (see
 # .ownsParentSlot()): the recorded value, or where none is recorded, the
 # value derived from its names, as before the slot existed. A subset that
@@ -4232,7 +4273,8 @@ NULL
                 parentAssay = .parentAssay(subset),
                 internalAssay = .internalAssay(subset),
                 altExpName = .rootAltExp(subset),
-                ownsParent = .ownsParentSlot(subset))
+                ownsParent = .ownsParentSlot(subset),
+                ownsRows = .ownsRows(subset))
   changes <- list(...)
   slots[names(changes)] <- changes
   do.call(AssaySubset, slots)

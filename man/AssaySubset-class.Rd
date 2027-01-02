@@ -32,6 +32,11 @@ features its rows index; \code{NULL} for other subsets (ADR 0007).}
 as its own assay, the data its \code{parentAssay} names, as that data
 is gone from where \code{parentAssay} points; \code{NA} when not
 recorded (ADR 0008).}
+
+\item{\code{ownsRows}}{\code{logical(1)}. \code{TRUE} when the rows of a subset
+made with \code{createSubset(altExp =)} are no longer that altExp's,
+which is gone, but those of \code{internalAssay}, which stores all that
+the subset saw of it; \code{rowIndices} are then \code{1:n} (ADR 0011).}
 }}
 
 \keyword{internal}
