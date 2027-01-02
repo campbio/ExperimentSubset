@@ -1396,6 +1396,11 @@ NULL
   unlink <- .unlinkArg(arglist)
   dependents <- .dependentsArg(arglist)
   if (!"subsetName" %in% names(arglist)) {
+    # without e, SingleCellExperiment's method calls this setter again for
+    # the first altExp, without dependents (#162), and the changes would be
+    # carried to the subsets twice (#166)
+    if (missing(e) && length(altExpNames(x)) > 0)
+      return(`altExp<-`(x, 1L, ..., value = value))
     if (missing(e))
       out <- callNextMethod(x, ..., value = value)
     else

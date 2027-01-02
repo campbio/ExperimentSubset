@@ -9470,3 +9470,136 @@ test_that("The ownsRows slot is checked (#127)", {
     ExperimentSubset:::AssaySubset(altExpName = "ADT", ownsRows = TRUE)
   ))
 })
+
+# What change(es) gives: its value, or its error, with what it says
+outcomeOf <- function(change, es) {
+  messages <- capture_messages(warnings <- capture_warnings(
+    value <- tryCatch(change(es), error = conditionMessage)
+  ))
+  list(value = value, messages = messages, warnings = warnings)
+}
+
+test_that("altExp<- takes dependents when no altExp is named (#162)", {
+  objects <- list(
+    single = makeKeepEs(),
+    spatial = createSubset(makeAdtSpatial(), "adt", rows = c(3, 1),
+                           altExp = "ADT"),
+    tree = createSubset(makeAdtTree(), "adt", rows = c(3, 1),
+                        altExp = "ADT")
+  )
+  for (class in names(objects)) {
+    es <- objects[[class]]
+    for (dependents in c("error", "keep", "remove")) {
+      info <- paste(class, dependents)
+      unnamed <- outcomeOf(function(es) {
+        altExp(es, dependents = dependents) <- NULL
+        es
+      }, es)
+      named <- outcomeOf(function(es) {
+        altExp(es, "ADT", dependents = dependents) <- NULL
+        es
+      }, es)
+      expect_identical(unnamed, named, info = info)
+      # an error is a string, and changes nothing
+      expect_identical(is.character(unnamed$value), dependents == "error",
+                       info = info)
+    }
+    # without dependents, it stops too
+    unnamed <- outcomeOf(function(es) {
+      altExp(es) <- NULL
+      es
+    }, es)
+    expect_match(unnamed$value, "altExp 'ADT' is the parent of subset",
+                 fixed = TRUE, info = class)
+  }
+
+  # a new value without the assay that a subset was made from
+  es <- makeAdtEs(cleanClr = FALSE)
+  adt <- altExp(es, "ADT")
+  withClr <- adt
+  assay(withClr, "clr") <- log1p(assay(adt, "counts"))
+  altExp(es, "ADT") <- withClr
+  es <- createSubset(es, "adt", rows = c(3, 1), parentAssay = "clr",
+                     altExp = "ADT")
+  for (dependents in c("error", "keep", "remove")) {
+    unnamed <- outcomeOf(function(es) {
+      altExp(es, dependents = dependents) <- adt
+      es
+    }, es)
+    named <- outcomeOf(function(es) {
+      altExp(es, "ADT", dependents = dependents) <- adt
+      es
+    }, es)
+    expect_identical(unnamed, named, info = dependents)
+    expect_identical(is.character(unnamed$value), dependents == "error",
+                     info = dependents)
+  }
+})
+
+test_that("altExp<- without a name follows new rows once (#166)", {
+  es <- makeAdtEs(cleanClr = FALSE)
+  es <- createSubset(es, "adt", rows = c(3, 1, 2), cols = c(5, 2),
+                     altExp = "ADT")
+  es <- createSubset(es, "below", rows = 2:3, parentAssay = "adt")
+  adt <- altExp(es, "ADT")
+  counts <- assay(adt, "counts")
+  # each new value gives what it gives with the name
+  more <- rbind(adt[4, ], adt[1:3, ])
+  rownames(more)[1] <- "CD19"
+  values <- list(reordered = adt[4:1, ], fewer = adt[2:4, ], more = more)
+  for (rows in names(values)) {
+    unnamed <- es
+    altExp(unnamed) <- values[[rows]]
+    named <- es
+    altExp(named, "ADT") <- values[[rows]]
+    expect_identical(unnamed, named, info = rows)
+  }
+  # the other way around: the same values as before
+  reordered <- es
+  altExp(reordered) <- values$reordered
+  expect_equal(assay(reordered, "adt"),
+               counts[c("CD8", "CD3", "CD4"), c(5, 2)])
+  expect_equal(assay(reordered, "below"), counts[c("CD3", "CD4"), c(5, 2)])
+  # without CD3: the other two stay
+  fewer <- es
+  altExp(fewer) <- values$fewer
+  expect_equal(assay(fewer, "adt"), counts[c("CD8", "CD4"), c(5, 2)])
+  expect_equal(assay(fewer, "below"), counts["CD4", c(5, 2), drop = FALSE])
+  # a new protein first: the same values as before
+  added <- es
+  altExp(added) <- values$more
+  expect_equal(assay(added, "adt"),
+               counts[c("CD8", "CD3", "CD4"), c(5, 2)])
+  expect_equal(assay(added, "below"), counts[c("CD3", "CD4"), c(5, 2)])
+})
+
+test_that("altExp<- without a name sets the first altExp (#162)", {
+  es <- makeAdtEs(cleanClr = FALSE)
+  adt <- altExp(es, "ADT")
+  altExp(es, "HTO") <- adt[1:2, ]
+  es <- createSubset(es, "adt", rows = c(3, 1), altExp = "ADT")
+  es <- createSubset(es, "hto", rows = 2, altExp = "HTO")
+  # only the first goes
+  kept <- outcomeOf(function(es) {
+    altExp(es, dependents = "keep") <- NULL
+    es
+  }, es)$value
+  expect_s4_class(kept, "SubsetSingleCellExperiment")
+  expect_equal(altExpNames(kept), "HTO")
+  expect_equal(ownRows(kept), "adt")
+  # withDimnames and withColData are passed on
+  es <- makeAdtEs(cleanClr = FALSE)
+  other <- adt
+  colnames(other) <- paste0("other", 1:20)
+  expect_no_warning(
+    altExp(es, withDimnames = FALSE, dependents = "keep") <- other
+  )
+  expect_equal(colnames(altExp(es, withDimnames = FALSE)), colnames(other))
+  altExp(es, withColData = TRUE) <- altExp(es, withColData = TRUE)
+  expect_null(altExp(es)$batch)
+  # with no altExps, it gets SingleCellExperiment's name
+  altExp(es) <- NULL
+  expect_equal(altExpNames(es), character(0))
+  altExp(es, dependents = "keep") <- adt
+  expect_equal(altExpNames(es), "unnamed1")
+})
