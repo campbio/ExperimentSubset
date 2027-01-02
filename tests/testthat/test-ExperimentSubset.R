@@ -9504,6 +9504,13 @@ test_that("altExp<- takes dependents when no altExp is named (#162)", {
       expect_identical(is.character(unnamed$value), dependents == "error",
                        info = info)
     }
+    # without dependents, it stops too
+    unnamed <- outcomeOf(function(es) {
+      altExp(es) <- NULL
+      es
+    }, es)
+    expect_match(unnamed$value, "altExp 'ADT' is the parent of subset",
+                 fixed = TRUE, info = class)
   }
 
   # a new value without the assay that a subset was made from
@@ -9536,20 +9543,34 @@ test_that("altExp<- without a name follows new rows once (#166)", {
   es <- createSubset(es, "below", rows = 2:3, parentAssay = "adt")
   adt <- altExp(es, "ADT")
   counts <- assay(adt, "counts")
+  # each new value gives what it gives with the name
+  more <- rbind(adt[4, ], adt[1:3, ])
+  rownames(more)[1] <- "CD19"
+  values <- list(reordered = adt[4:1, ], fewer = adt[2:4, ], more = more)
+  for (rows in names(values)) {
+    unnamed <- es
+    altExp(unnamed) <- values[[rows]]
+    named <- es
+    altExp(named, "ADT") <- values[[rows]]
+    expect_identical(unnamed, named, info = rows)
+  }
   # the other way around: the same values as before
   reordered <- es
-  altExp(reordered) <- adt[4:1, ]
+  altExp(reordered) <- values$reordered
   expect_equal(assay(reordered, "adt"),
                counts[c("CD8", "CD3", "CD4"), c(5, 2)])
   expect_equal(assay(reordered, "below"), counts[c("CD3", "CD4"), c(5, 2)])
   # without CD3: the other two stay
   fewer <- es
-  altExp(fewer) <- adt[2:4, ]
+  altExp(fewer) <- values$fewer
   expect_equal(assay(fewer, "adt"), counts[c("CD8", "CD4"), c(5, 2)])
   expect_equal(assay(fewer, "below"), counts["CD4", c(5, 2), drop = FALSE])
-  named <- es
-  altExp(named, "ADT") <- adt[2:4, ]
-  expect_identical(fewer, named)
+  # a new protein first: the same values as before
+  added <- es
+  altExp(added) <- values$more
+  expect_equal(assay(added, "adt"),
+               counts[c("CD8", "CD3", "CD4"), c(5, 2)])
+  expect_equal(assay(added, "below"), counts[c("CD3", "CD4"), c(5, 2)])
 })
 
 test_that("altExp<- without a name sets the first altExp (#162)", {
