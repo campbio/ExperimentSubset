@@ -1073,7 +1073,7 @@ are named after the methods.
 \
 [`sessionInfo`](https://rdrr.io/r/utils/sessionInfo.html)`(``)`
 
-    ## R Under development (unstable) (2026-12-28 r91183)
+    ## R Under development (unstable) (2026-12-31 r91209)
     ## Platform: x86_64-pc-linux-gnu
     ## Running under: Ubuntu 26.04.1 LTS
     ## 
@@ -1100,10 +1100,10 @@ are named after the methods.
     ##  [1] scater_1.43.0                   ggplot2_4.0.5                  
     ##  [3] celldex_1.25.0                  SingleR_2.17.0                 
     ##  [5] scrapper_1.9.2                  decontX_1.13.5                 
-    ##  [7] singleCellTK_2.25.4             DelayedArray_0.41.0            
+    ##  [7] singleCellTK_2.25.7             DelayedArray_0.41.0            
     ##  [9] SparseArray_1.15.0              S4Arrays_1.15.6                
     ## [11] abind_1.4-8                     Matrix_1.7-8                   
-    ## [13] ExperimentSubset_1.25.9         TreeSummarizedExperiment_2.23.0
+    ## [13] ExperimentSubset_1.25.10        TreeSummarizedExperiment_2.23.0
     ## [15] Biostrings_2.83.1               XVector_0.55.0                 
     ## [17] SpatialExperiment_1.25.0        scuttle_1.25.0                 
     ## [19] DropletUtils_1.35.0             SingleCellExperiment_1.37.1    
@@ -1183,7 +1183,7 @@ are named after the methods.
     ## [131] ape_5.8-1                 viridis_0.6.5            
     ## [133] reticulate_1.48.0         alabaster.schemas_1.15.0 
     ## [135] stringi_1.8.9             MCMCprecision_0.4.2      
-    ## [137] MASS_7.3-66               AnnotationHub_4.5.1      
+    ## [137] MASS_7.3-67               AnnotationHub_4.5.1      
     ## [139] plyr_1.8.9                pkgbuild_1.4.8           
     ## [141] parallel_4.7.0            listenv_1.2.0            
     ## [143] ggrepel_0.9.8             scDblFinder_1.29.1       

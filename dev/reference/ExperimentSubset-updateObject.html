@@ -7,8 +7,11 @@
   before then record that they weren't. Since version 1.25.4, each
   subset also records whether it holds its own copy of the data it was
   made from, as dependents = &quot;keep&quot; leaves it; for objects saved
-  before then, it is worked out from the subset's assay names. Such
-  objects also work without updateObject()."><meta property="og:description" content="updateObject() brings an ExperimentSubset
+  before then, it is worked out from the subset's assay names. Since
+  version 1.25.10, each subset also records whether the altExp it was
+  made from is gone, so that its rows are its own; subsets of objects
+  saved before then record that it isn't. Such objects also work without
+  updateObject()."><meta property="og:description" content="updateObject() brings an ExperimentSubset
   object saved by an older version of the package up to date: the class
   it extends updates the main object, and each subset is updated too.
   Since version 1.23.55, each subset records whether it was made from an
@@ -16,8 +19,11 @@
   before then record that they weren't. Since version 1.25.4, each
   subset also records whether it holds its own copy of the data it was
   made from, as dependents = &quot;keep&quot; leaves it; for objects saved
-  before then, it is worked out from the subset's assay names. Such
-  objects also work without updateObject()."><meta name="robots" content="noindex"></head><body>
+  before then, it is worked out from the subset's assay names. Since
+  version 1.25.10, each subset also records whether the altExp it was
+  made from is gone, so that its rows are its own; subsets of objects
+  saved before then record that it isn't. Such objects also work without
+  updateObject()."><meta name="robots" content="noindex"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -25,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -67,8 +73,11 @@
   before then record that they weren't. Since version 1.25.4, each
   subset also records whether it holds its own copy of the data it was
   made from, as <code>dependents = "keep"</code> leaves it; for objects saved
-  before then, it is worked out from the subset's assay names. Such
-  objects also work without <code>updateObject()</code>.</p>
+  before then, it is worked out from the subset's assay names. Since
+  version 1.25.10, each subset also records whether the altExp it was
+  made from is gone, so that its rows are its own; subsets of objects
+  saved before then record that it isn't. Such objects also work without
+  <code>updateObject()</code>.</p>
     </div>
 
     <div class="section level2">

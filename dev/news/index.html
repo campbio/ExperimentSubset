@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,14 @@
       <small>Source: <a href="https://github.com/campbio/ExperimentSubset/blob/devel/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.25.10" id="experimentsubset-12510-2027-01-01">ExperimentSubset 1.25.10 (2027-01-01)<a class="anchor" aria-label="anchor" href="#experimentsubset-12510-2027-01-01"></a></h2>
+<ul><li><p><code>dependents = "keep"</code> now works when an altExp that subsets were made from is removed, as in <code>altExp(x, "ADT", dependents = "keep") &lt;- NULL</code>. Before, it stopped with “dependents =”keep” isn’t supported yet when an altExp is removed”. Each subset made from that altExp with <code>createSubset(altExp =)</code> stores its own copy of the assays, rowData and row ranges it saw, with a message such as “Subset ‘antibodies’ now stores its own assays ‘counts’ and ‘clr’.”, and subsets made from it read them there. All of them see what they saw before, and their colData stays linked. An altExp of the same name added later isn’t linked to them. The default error now offers <code>"keep"</code> too (<a href="https://github.com/campbio/ExperimentSubset/issues/127" class="external-link">#127</a>, ADR 0011)</p></li>
+<li>
+<p><code>removeSubset(dependents = "keep")</code> no longer stops with “Subset ‘antibodies’ can’t be kept: altExp ‘ADT’ of subset ‘clean’ has other rows than that of its parent.” Such a subset now stores its own copy of what it saw of that altExp, also when the parent has no such altExp, or one of another class (<a href="https://github.com/campbio/ExperimentSubset/issues/127" class="external-link">#127</a>)</p>
+<p>Both were errors before, so no results change. Objects saved before this work as they are, and <code><a href="https://rdrr.io/pkg/BiocGenerics/man/updateObject.html" class="external-link">updateObject()</a></code> adds the slot that records it</p>
+</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.25.9" id="experimentsubset-1259-2026-12-31">ExperimentSubset 1.25.9 (2026-12-31)<a class="anchor" aria-label="anchor" href="#experimentsubset-1259-2026-12-31"></a></h2>
 <ul><li>The colData and rowData of a subset are now linked to its parents, as its assays are (<a href="https://github.com/campbio/ExperimentSubset/issues/50" class="external-link">#50</a>, ADR 0010). A subset sees the main object’s columns, then those of each subset it was made from, then its own, without storing them again: a column added to subset <code>clean</code> is seen in a subset <code>tcells</code> made from it, and a change to it too. A column hides those of the same name from further up. The rowData of a subset made with <code>createSubset(altExp =)</code> links to the altExp’s. This changes behavior in four ways:

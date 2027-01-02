@@ -8,8 +8,10 @@ subset records whether it was made from an altExp with
 that they weren't. Since version 1.25.4, each subset also records
 whether it holds its own copy of the data it was made from, as
 `dependents = "keep"` leaves it; for objects saved before then, it is
-worked out from the subset's assay names. Such objects also work without
-`updateObject()`.
+worked out from the subset's assay names. Since version 1.25.10, each
+subset also records whether the altExp it was made from is gone, so that
+its rows are its own; subsets of objects saved before then record that
+it isn't. Such objects also work without `updateObject()`.
 
 ## Usage
 

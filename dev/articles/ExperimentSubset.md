@@ -902,7 +902,7 @@ and `metadata`.
 \
 [`sessionInfo`](https://rdrr.io/r/utils/sessionInfo.html)`(``)`
 
-    ## R Under development (unstable) (2026-12-28 r91183)
+    ## R Under development (unstable) (2026-12-31 r91209)
     ## Platform: x86_64-pc-linux-gnu
     ## Running under: Ubuntu 26.04.1 LTS
     ## 
@@ -926,7 +926,7 @@ and `metadata`.
     ## [8] base     
     ## 
     ## other attached packages:
-    ##  [1] ExperimentSubset_1.25.9         TreeSummarizedExperiment_2.23.0
+    ##  [1] ExperimentSubset_1.25.10        TreeSummarizedExperiment_2.23.0
     ##  [3] Biostrings_2.83.1               XVector_0.55.0                 
     ##  [5] SpatialExperiment_1.25.0        SingleCellExperiment_1.37.1    
     ##  [7] SummarizedExperiment_1.45.1     Biobase_2.75.1                 
@@ -934,7 +934,7 @@ and `metadata`.
     ## [11] IRanges_2.49.0                  S4Vectors_0.53.2               
     ## [13] BiocGenerics_0.61.1             generics_0.1.4                 
     ## [15] MatrixGenerics_1.27.0           matrixStats_1.6.0              
-    ## [17] BiocStyle_2.43.5               
+    ## [17] BiocStyle_2.43.6               
     ## 
     ## loaded via a namespace (and not attached):
     ##  [1] rjson_0.2.23        xfun_0.64           bslib_0.12.0       

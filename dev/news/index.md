@@ -1,5 +1,33 @@
 # Changelog
 
+## ExperimentSubset 1.25.10 (2027-01-01)
+
+- `dependents = "keep"` now works when an altExp that subsets were made
+  from is removed, as in
+  `altExp(x, "ADT", dependents = "keep") <- NULL`. Before, it stopped
+  with “dependents =”keep” isn’t supported yet when an altExp is
+  removed”. Each subset made from that altExp with
+  `createSubset(altExp =)` stores its own copy of the assays, rowData
+  and row ranges it saw, with a message such as “Subset ‘antibodies’ now
+  stores its own assays ‘counts’ and ‘clr’.”, and subsets made from it
+  read them there. All of them see what they saw before, and their
+  colData stays linked. An altExp of the same name added later isn’t
+  linked to them. The default error now offers `"keep"` too
+  ([\#127](https://github.com/campbio/ExperimentSubset/issues/127), ADR
+  0011)
+
+- `removeSubset(dependents = "keep")` no longer stops with “Subset
+  ‘antibodies’ can’t be kept: altExp ‘ADT’ of subset ‘clean’ has other
+  rows than that of its parent.” Such a subset now stores its own copy
+  of what it saw of that altExp, also when the parent has no such
+  altExp, or one of another class
+  ([\#127](https://github.com/campbio/ExperimentSubset/issues/127))
+
+  Both were errors before, so no results change. Objects saved before
+  this work as they are, and
+  [`updateObject()`](https://rdrr.io/pkg/BiocGenerics/man/updateObject.html)
+  adds the slot that records it
+
 ## ExperimentSubset 1.25.9 (2026-12-31)
 
 - The colData and rowData of a subset are now linked to its parents, as

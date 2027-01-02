@@ -13,7 +13,8 @@ AssaySubset(
   parentAssay = "counts",
   internalAssay = NULL,
   altExpName = NULL,
-  ownsParent = FALSE
+  ownsParent = FALSE,
+  ownsRows = FALSE
 )
 ```
 
@@ -48,6 +49,12 @@ AssaySubset(
 
   `logical(1)`. Whether the subset stores, as its own assay, the data
   its `parentAssay` names (ADR 0008); `NA` when not recorded.
+
+- ownsRows:
+
+  `logical(1)`. Whether the rows of a subset made with
+  `createSubset(altExp =)` are those of `internalAssay`, as the altExp
+  is gone (ADR 0011).
 
 ## Value
 

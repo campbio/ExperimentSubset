@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.9</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -83,6 +83,13 @@ features its rows index; <code>NULL</code> for other subsets (ADR 0007).</p></dd
 as its own assay, the data its <code>parentAssay</code> names, as that data
 is gone from where <code>parentAssay</code> points; <code>NA</code> when not
 recorded (ADR 0008).</p></dd>
+
+
+<dt><code>ownsRows</code></dt>
+<dd><p><code>logical(1)</code>. <code>TRUE</code> when the rows of a subset
+made with <code>createSubset(altExp =)</code> are no longer that altExp's,
+which is gone, but those of <code>internalAssay</code>, which stores all that
+the subset saw of it; <code>rowIndices</code> are then <code>1:n</code> (ADR 0011).</p></dd>
 
 
 </dl></div>

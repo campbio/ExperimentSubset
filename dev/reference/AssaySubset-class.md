@@ -36,3 +36,10 @@ Used inside the `Subset*` classes; not for direct use.
   `logical(1)`. `TRUE` when the subset stores, as its own assay, the
   data its `parentAssay` names, as that data is gone from where
   `parentAssay` points; `NA` when not recorded (ADR 0008).
+
+- `ownsRows`:
+
+  `logical(1)`. `TRUE` when the rows of a subset made with
+  `createSubset(altExp =)` are no longer that altExp's, which is gone,
+  but those of `internalAssay`, which stores all that the subset saw of
+  it; `rowIndices` are then `1:n` (ADR 0011).
