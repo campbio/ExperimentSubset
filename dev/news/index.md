@@ -1,5 +1,30 @@
 # Changelog
 
+## ExperimentSubset 1.25.11 (2027-01-01)
+
+- `altExp(x) <- value` without the name of the altExp, which sets the
+  first one, no longer gives wrong values in subsets made from it with
+  `createSubset(altExp =)` when `value` has other rows, such as fewer,
+  new or reordered ones. Before, the rows of these subsets were matched
+  to the new ones twice, with no error or warning: after
+  `altExp(x) <- altExp(x)[4:1, ]`, `assay(x, "s")` showed the values of
+  the fourth feature under the name of the first, and with fewer rows it
+  could lose features that remained. **Results change** for such
+  subsets, which now keep their features and values, as they did with
+  the name given, as in `altExp(x, "ADT") <- value`. This affected the
+  devel versions 1.23.55 to 1.25.10, but not the release 1.24.0, which
+  has no `createSubset(altExp =)`. Subsets in an object changed this way
+  with one of them stay wrong: create them again
+  ([\#166](https://github.com/campbio/ExperimentSubset/issues/166))
+- `altExp(x, dependents = "keep") <- NULL` and
+  `altExp(x, dependents = "remove") <- NULL` without the name of the
+  altExp now work, and so does a new value without an assay that subsets
+  were made from. Before, `dependents` was ignored, and they stopped
+  with an error that asked for it, such as “altExp ‘ADT’ is the parent
+  of subset ‘s’. Use dependents =”keep” to keep it, …“. These were
+  errors before, so no results change
+  ([\#162](https://github.com/campbio/ExperimentSubset/issues/162))
+
 ## ExperimentSubset 1.25.10 (2027-01-01)
 
 - `dependents = "keep"` now works when an altExp that subsets were made

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ExperimentSubset</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.10</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">1.25.11</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,13 @@
       <small>Source: <a href="https://github.com/campbio/ExperimentSubset/blob/devel/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.25.11" id="experimentsubset-12511-2027-01-01">ExperimentSubset 1.25.11 (2027-01-01)<a class="anchor" aria-label="anchor" href="#experimentsubset-12511-2027-01-01"></a></h2>
+<ul><li>
+<code>altExp(x) &lt;- value</code> without the name of the altExp, which sets the first one, no longer gives wrong values in subsets made from it with <code>createSubset(altExp =)</code> when <code>value</code> has other rows, such as fewer, new or reordered ones. Before, the rows of these subsets were matched to the new ones twice, with no error or warning: after <code>altExp(x) &lt;- altExp(x)[4:1, ]</code>, <code>assay(x, "s")</code> showed the values of the fourth feature under the name of the first, and with fewer rows it could lose features that remained. <strong>Results change</strong> for such subsets, which now keep their features and values, as they did with the name given, as in <code>altExp(x, "ADT") &lt;- value</code>. This affected the devel versions 1.23.55 to 1.25.10, but not the release 1.24.0, which has no <code>createSubset(altExp =)</code>. Subsets in an object changed this way with one of them stay wrong: create them again (<a href="https://github.com/campbio/ExperimentSubset/issues/166" class="external-link">#166</a>)</li>
+<li>
+<code>altExp(x, dependents = "keep") &lt;- NULL</code> and <code>altExp(x, dependents = "remove") &lt;- NULL</code> without the name of the altExp now work, and so does a new value without an assay that subsets were made from. Before, <code>dependents</code> was ignored, and they stopped with an error that asked for it, such as “altExp ‘ADT’ is the parent of subset ‘s’. Use dependents =”keep” to keep it, …“. These were errors before, so no results change (<a href="https://github.com/campbio/ExperimentSubset/issues/162" class="external-link">#162</a>)</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.25.10" id="experimentsubset-12510-2027-01-01">ExperimentSubset 1.25.10 (2027-01-01)<a class="anchor" aria-label="anchor" href="#experimentsubset-12510-2027-01-01"></a></h2>
 <ul><li><p><code>dependents = "keep"</code> now works when an altExp that subsets were made from is removed, as in <code>altExp(x, "ADT", dependents = "keep") &lt;- NULL</code>. Before, it stopped with “dependents =”keep” isn’t supported yet when an altExp is removed”. Each subset made from that altExp with <code>createSubset(altExp =)</code> stores its own copy of the assays, rowData and row ranges it saw, with a message such as “Subset ‘antibodies’ now stores its own assays ‘counts’ and ‘clr’.”, and subsets made from it read them there. All of them see what they saw before, and their colData stays linked. An altExp of the same name added later isn’t linked to them. The default error now offers <code>"keep"</code> too (<a href="https://github.com/campbio/ExperimentSubset/issues/127" class="external-link">#127</a>, ADR 0011)</p></li>

@@ -1103,7 +1103,7 @@ are named after the methods.
     ##  [7] singleCellTK_2.25.7             DelayedArray_0.41.0            
     ##  [9] SparseArray_1.15.0              S4Arrays_1.15.6                
     ## [11] abind_1.4-8                     Matrix_1.7-8                   
-    ## [13] ExperimentSubset_1.25.10        TreeSummarizedExperiment_2.23.0
+    ## [13] ExperimentSubset_1.25.11        TreeSummarizedExperiment_2.23.0
     ## [15] Biostrings_2.83.1               XVector_0.55.0                 
     ## [17] SpatialExperiment_1.25.0        scuttle_1.25.0                 
     ## [19] DropletUtils_1.35.0             SingleCellExperiment_1.37.1    
